@@ -2,18 +2,16 @@ from __future__ import annotations
 
 from typing import Any
 
+from accounts.models import Role, User
 from django.db import IntegrityError, transaction
 from django.utils import timezone
-
-from accounts.models import Role, User
 from inspections.models import Damage, Inspection, InspectionPhoto
 from inspections.services.departure import DepartureInspectionError
 from interventions.services.vehicle_access import lock_and_revoke_after_return
-from notifications.services import create_notification
+from notifications.services import create_notification_once
 from payments.services.deposits import mark_authorized_deposit_for_verification
 from reservations.models import Reservation
 from vehicles.models import Vehicle
-
 
 MANDATORY_PHOTO_TYPES = [
     InspectionPhoto.PhotoType.AVANT,
@@ -180,26 +178,6 @@ def complete_demo_return_key_check(*, inspection: Inspection, requested_by) -> I
         return inspection_locked
 
 
-def _notify_once(*, user, notification_type: str, title: str, message: str, related_object_type: str, related_object_id: int):
-    existing = user.notifications.filter(
-        notification_type=notification_type,
-        message=message,
-        related_object_type=related_object_type,
-        related_object_id=related_object_id,
-    ).exists()
-    if existing:
-        return None
-
-    return create_notification(
-        user=user,
-        notification_type=notification_type,
-        title=title,
-        message=message,
-        related_object_type=related_object_type,
-        related_object_id=related_object_id,
-    )
-
-
 def _validate_damage_photo_ids(*, inspection: Inspection, photo_ids: list[int]) -> list[int]:
     if not photo_ids:
         return []
@@ -286,7 +264,7 @@ def _notify_managers_once(*, message: str, related_object_id: int) -> None:
         role__code=Role.Code.GESTIONNAIRE_COMPTABLE,
     )
     for manager in managers:
-        _notify_once(
+        create_notification_once(
             user=manager,
             notification_type="VEHICLE_REQUIRES_REVIEW",
             title="Vehicule a controler",
@@ -423,8 +401,7 @@ def complete_return_inspection(
         reservation_locked.status = Reservation.Status.A_CONTROLER
         reservation_locked.save(update_fields=["status", "updated_at"])
 
-        if mileage >= vehicle_locked.mileage:
-            vehicle_locked.mileage = mileage
+        vehicle_locked.mileage = max(mileage, vehicle_locked.mileage)
         vehicle_locked.status = Vehicle.Status.DISPONIBLE
         vehicle_locked.save(update_fields=["status", "mileage", "updated_at"])
 
@@ -435,7 +412,7 @@ def complete_return_inspection(
         )
         manager_notification_message = "Un véhicule restitué est en attente de vérification."
         transaction.on_commit(
-            lambda: _notify_once(
+            lambda: create_notification_once(
                 user=reservation_locked.client.user,
                 notification_type="RETURN_INSPECTION_COMPLETED",
                 title="Inspection de retour terminee",

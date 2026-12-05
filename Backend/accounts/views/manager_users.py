@@ -1,5 +1,6 @@
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -50,6 +51,17 @@ class ManagerUserStatusUpdateView(APIView):
             return forwarded_for.split(",")[0].strip()
         return request.META.get("REMOTE_ADDR")
 
+    @extend_schema(
+        request=ManagerUserStatusUpdateSerializer,
+        responses={
+            200: ManagerUserListSerializer,
+            400: OpenApiResponse(description="Demande invalide."),
+            401: OpenApiResponse(description="Authentification requise."),
+            403: OpenApiResponse(description="Modification non autoris?e."),
+            404: OpenApiResponse(description="Utilisateur introuvable."),
+            409: OpenApiResponse(description="Un compte cl?tur? ne peut pas ?tre r?activ?."),
+        },
+    )
     @transaction.atomic
     def patch(self, request, pk):
         serializer = ManagerUserStatusUpdateSerializer(data=request.data)

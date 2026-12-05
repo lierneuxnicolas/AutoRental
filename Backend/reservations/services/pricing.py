@@ -2,23 +2,20 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import timezone as datetime_timezone
-from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from typing import Any
 
-from vehicles.models import Vehicle
 from django.utils import timezone
-
+from vehicles.models import Vehicle
 from vehicles.services.availability import validate_availability_period
 
-
 DECIMAL_QUANTIZER = Decimal("0.01")
-HOURS_PER_DAY = Decimal("24")
+HOURS_PER_DAY = Decimal(24)
 FIXED_DEPOSIT_AMOUNT = Decimal("500.00")
 INSURANCE_STANDARD = "STANDARD"
 INSURANCE_COMPLEMENTARY = "COMPLEMENTAIRE"
 INSURANCE_DUO = "DUO"
 INSURANCE_OMNIUM = "OMNIUM"
-BOOKABLE_INSURANCE_TYPES = [INSURANCE_STANDARD, INSURANCE_COMPLEMENTARY]
 INSURANCE_DAILY_RATES = {
     INSURANCE_STANDARD: Decimal("0.00"),
     INSURANCE_COMPLEMENTARY: Decimal("10.00"),
@@ -75,8 +72,8 @@ def _calculate_duration_hours(*, start_at, end_at) -> Decimal:
     duration = end - start
     duration_hours = (
         (Decimal(duration.days) * HOURS_PER_DAY)
-        + Decimal(duration.seconds) / Decimal("3600")
-        + Decimal(duration.microseconds) / Decimal("3600000000")
+        + Decimal(duration.seconds) / Decimal(3600)
+        + Decimal(duration.microseconds) / Decimal(3600000000)
     )
     return duration_hours
 

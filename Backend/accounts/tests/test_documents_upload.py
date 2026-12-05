@@ -1,23 +1,30 @@
 from datetime import timedelta
 from io import BytesIO
 
+from django.core.cache import caches
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
+from notifications.models import Notification
 from PIL import Image
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from accounts.models import ClientDocument, ClientProfile, Role
-from notifications.models import Notification
 
 from .utils import create_user, ensure_roles
 
 
-@override_settings(CLIENT_DOCUMENT_MAX_SIZE=1024)
+@override_settings(
+    CLIENT_DOCUMENT_MAX_SIZE=1024,
+    AUTH_RATE_LIMIT_REDIS_URL="",
+    AUTH_RATE_LIMIT_REQUIRE_SHARED=False,
+)
 class ClientDocumentsUploadTests(APITestCase):
     def setUp(self):
+        caches["auth_rate_limit"].clear()
+        self.addCleanup(caches["auth_rate_limit"].clear)
         self.roles = ensure_roles()
         self.login_url = reverse("accounts:auth-login")
         self.documents_url = reverse("accounts:users-me-documents")
@@ -35,6 +42,7 @@ class ClientDocumentsUploadTests(APITestCase):
             {"email": email, "password": password},
             format="json",
         )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         token = response.data["access"]
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
 

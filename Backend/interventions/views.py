@@ -329,6 +329,7 @@ class _InterventionWorkerBaseView(generics.GenericAPIView):
 
 
 class _InterventionWorkerListView(_InterventionWorkerBaseView):
+	queryset = Intervention.objects.none()
 	serializer_class = InterventionManagementResponseSerializer
 
 	@extend_schema(

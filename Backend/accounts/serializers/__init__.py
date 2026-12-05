@@ -1,3 +1,4 @@
+from .admin_users import AdminUserListSerializer
 from .auth import (
 	CurrentUserSerializer,
 	LoginSerializer,
@@ -7,7 +8,6 @@ from .auth import (
 	RegisterSerializer,
 	VerifyEmailSerializer,
 )
-from .admin_users import AdminUserListSerializer
 from .documents import (
 	ClientDocumentCreateSerializer,
 	ClientDocumentReadSerializer,
@@ -18,19 +18,19 @@ from .documents import (
 from .profile import ClientProfileMeSerializer, ClientProfileProgressSerializer
 
 __all__ = [
-	"RegisterSerializer",
-	"CurrentUserSerializer",
-	"VerifyEmailSerializer",
-	"LoginSerializer",
-	"LogoutSerializer",
-	"PasswordResetRequestSerializer",
-	"PasswordResetConfirmSerializer",
 	"AdminUserListSerializer",
 	"ClientDocumentCreateSerializer",
 	"ClientDocumentReadSerializer",
-	"ManagerClientDocumentListSerializer",
-	"ManagerClientDocumentDetailSerializer",
-	"ManagerRejectDocumentSerializer",
 	"ClientProfileMeSerializer",
 	"ClientProfileProgressSerializer",
+	"CurrentUserSerializer",
+	"LoginSerializer",
+	"LogoutSerializer",
+	"ManagerClientDocumentDetailSerializer",
+	"ManagerClientDocumentListSerializer",
+	"ManagerRejectDocumentSerializer",
+	"PasswordResetConfirmSerializer",
+	"PasswordResetRequestSerializer",
+	"RegisterSerializer",
+	"VerifyEmailSerializer",
 ]

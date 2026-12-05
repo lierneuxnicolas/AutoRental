@@ -1,20 +1,20 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.test import TestCase
-from django.utils import timezone
-
 from accounts.models import ClientDocument, ClientProfile
 from accounts.tests.utils import create_user, ensure_roles
-from payments.services.deposits import DepositAuthorizationError, authorize_deposit
+from django.test import TestCase
+from django.utils import timezone
 from payments.models import Deposit
+from payments.services.deposits import DepositAuthorizationError, authorize_deposit
+from vehicles.models import Brand, Parking, ParkingSpace, Vehicle, VehicleCategory
+from vehicles.services import is_vehicle_available
+
 from reservations.models import Reservation
 from reservations.services.expiration import (
     DRAFT_CANCELLATION_REASON,
     expire_stale_draft_reservations,
 )
-from vehicles.models import Brand, Parking, ParkingSpace, Vehicle, VehicleCategory
-from vehicles.services import is_vehicle_available
 
 
 class DraftReservationExpirationTestsMixin:
@@ -37,19 +37,27 @@ class DraftReservationExpirationTestsMixin:
             profile_status=ClientProfile.ProfileStatus.VALIDE,
         )
         expiration = timezone.localdate() + timedelta(days=365)
-        for document_type in (
-            ClientDocument.DocumentType.CARTE_IDENTITE,
-            ClientDocument.DocumentType.PERMIS_CONDUIRE,
-        ):
-            ClientDocument.objects.create(
-                client=cls.client_profile,
-                document_type=document_type,
-                document_number=f"DRAFT-{document_type}",
-                file="client_documents/test.pdf",
-                expiration_date=expiration,
-                status=ClientDocument.Status.VALIDE,
-                is_active=True,
-            )
+        ClientDocument.objects.create(
+            client=cls.client_profile,
+            document_type=ClientDocument.DocumentType.CARTE_IDENTITE,
+            document_number="DRAFT-ID",
+            file="client_documents/test.pdf",
+            expiration_date=expiration,
+            status=ClientDocument.Status.VALIDE,
+            is_active=True,
+            verified_date_of_birth=cls.client_profile.date_of_birth,
+        )
+        ClientDocument.objects.create(
+            client=cls.client_profile,
+            document_type=ClientDocument.DocumentType.PERMIS_CONDUIRE,
+            document_number="DRAFT-LICENSE",
+            file="client_documents/test.pdf",
+            expiration_date=expiration,
+            status=ClientDocument.Status.VALIDE,
+            is_active=True,
+            driving_license_category=ClientDocument.DrivingLicenseCategory.B,
+            driving_license_transmission=ClientDocument.DrivingLicenseTransmission.MANUAL_AND_AUTOMATIC,
+        )
 
         cls.brand = Brand.objects.create(name="DraftBrand", is_active=True)
         cls.category = VehicleCategory.objects.create(

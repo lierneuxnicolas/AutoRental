@@ -1,12 +1,15 @@
+from accounts.permissions import IsClient, IsReservationOwner
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
+from interventions.services.vehicle_access import VehicleAccessError
+from reservations.models import Reservation
 from rest_framework import generics, serializers, status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from vehicles.constants import MAX_VEHICLE_MILEAGE
 
-from accounts.permissions import IsClient, IsReservationOwner
 from inspections.models import Damage, Inspection, InspectionPhoto
 from inspections.serializers import (
 	InspectionDamageCreateSerializer,
@@ -14,10 +17,8 @@ from inspections.serializers import (
 	InspectionPhotoCreateSerializer,
 	InspectionPhotoReadSerializer,
 	get_mandatory_photo_types,
-	get_missing_mandatory_photo_types,
 )
 from inspections.services.departure import (
-	MANDATORY_PHOTO_TYPES,
 	MISSING_FIELDS,
 	DepartureInspectionError,
 	complete_departure_inspection,
@@ -30,10 +31,6 @@ from inspections.services.return_inspection import (
 	create_return_inspection,
 	save_return_vehicle_state,
 )
-from interventions.services.vehicle_access import VehicleAccessError
-from reservations.models import Reservation
-from vehicles.constants import MAX_VEHICLE_MILEAGE
-
 
 ErrorDetailResponseSerializer = OpenApiResponse(description="Erreur de validation ou ressource introuvable.")
 UPLOAD_PHOTO_TYPES = [

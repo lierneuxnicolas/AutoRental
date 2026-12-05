@@ -41,7 +41,7 @@ export default function Input({
           className={cn(
             'block w-full rounded-2xl border bg-white px-4 py-3 text-[#1F2937] shadow-sm outline-none transition placeholder:text-slate-400 focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-[#F5F5F5] disabled:text-slate-500',
             error ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-red-100' : 'border-[#E5E7EB]',
-            endAdornment && 'pr-14',
+            endAdornment ? 'pr-14' : undefined,
             className,
           )}
           aria-invalid={error ? true : undefined}

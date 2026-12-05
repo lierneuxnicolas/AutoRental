@@ -264,35 +264,6 @@ function getReservationCreationErrorMessage(error: unknown): string {
   return 'La réservation n’a pas pu être créée. Veuillez vérifier les informations et réessayer.'
 }
 
-function logReservationCreationError(error: unknown): void {
-  if (!import.meta.env.DEV) {
-    return
-  }
-
-  if (error instanceof AxiosError) {
-    const payload = isRecord(error.response?.data) ? error.response.data : {}
-    const details = isRecord(payload.details) ? payload.details : {}
-    const validationFields = Object.keys(payload).filter(
-      (key) => !['code', 'message', 'detail', 'details'].includes(key),
-    )
-
-    console.warn('Reservation creation request failed', {
-      endpoint: error.config?.url,
-      status: error.response?.status ?? null,
-      code: typeof payload.code === 'string' ? payload.code : null,
-      validationFields,
-      eligibilityErrorCodes: Array.isArray(details.eligibility_errors)
-        ? details.eligibility_errors.filter((code): code is string => typeof code === 'string')
-        : [],
-    })
-    return
-  }
-
-  console.warn('Reservation creation failed before an API response', {
-    errorType: error instanceof Error ? error.name : typeof error,
-  })
-}
-
 function statusToBadge(status: string): { label: string; variant: StatusVariant } {
   const upperStatus = status.toUpperCase()
 
@@ -689,7 +660,9 @@ export default function VehicleDetailPage() {
   const [paymentSession, setPaymentSession] = useState<{ reservationId: number; secret: string } | null>(null)
   const [paymentWorkflowError, setPaymentWorkflowError] = useState<string | null>(null)
   const [isPreparingPayment, setIsPreparingPayment] = useState(false)
-  const [isConfirmingPayment, setIsConfirmingPayment] = useState(false)
+  const [isWaitingForPaymentConfirmation, setIsConfirmingPayment] = useState(false)
+  const isConfirmingPayment = isWaitingForPaymentConfirmation && Boolean(createdReservation?.id)
+    && !isReservationConfirmed(createdReservation?.status)
   const [confirmedPaymentIntentStatus, setConfirmedPaymentIntentStatus] = useState<string | null>(null)
   const [hasConfirmationTimedOut, setHasConfirmationTimedOut] = useState(false)
   const [hasPaymentFailed, setHasPaymentFailed] = useState(false)
@@ -958,7 +931,6 @@ export default function VehicleDetailPage() {
       setPaymentWorkflowError(null)
     },
     onError: (error) => {
-      logReservationCreationError(error)
       setPaymentWorkflowError(getReservationCreationErrorMessage(error))
     },
   })
@@ -1088,8 +1060,7 @@ export default function VehicleDetailPage() {
 
     const reservationId = createdReservation?.id
 
-    if (!reservationId || isReservationConfirmed(createdReservation.status)) {
-      setIsConfirmingPayment(false)
+    if (!reservationId) {
       clearConfirmationPollTimer()
       return
     }

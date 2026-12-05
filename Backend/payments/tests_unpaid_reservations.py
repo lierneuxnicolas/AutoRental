@@ -6,12 +6,12 @@ from unittest.mock import patch
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+from reservations.models import Reservation
+from reservations.tests import ReservationTestDataMixin
 from rest_framework.test import APIClient
 
 from payments.models import Deposit, Payment, Refund
 from payments.services.webhooks import process_stripe_event
-from reservations.models import Reservation
-from reservations.tests import ReservationTestDataMixin
 
 
 class UnpaidReservationVisibilityTests(ReservationTestDataMixin, TestCase):
@@ -61,7 +61,7 @@ class UnpaidReservationVisibilityTests(ReservationTestDataMixin, TestCase):
 
 class AvailabilityConflictAfterPaymentTests(ReservationTestDataMixin, TestCase):
     def _event(self, *, reservation, payment, event_id):
-        amount_minor = int((payment.amount * Decimal("100")).quantize(Decimal("1")))
+        amount_minor = int((payment.amount * Decimal(100)).quantize(Decimal(1)))
         return {
             "id": event_id,
             "type": "payment_intent.succeeded",

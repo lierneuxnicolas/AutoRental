@@ -7,24 +7,20 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import stripe
+from accounts.models import ClientDocument, ClientProfile, Role
+from accounts.tests.utils import create_user, ensure_roles
+from common.models import SystemLog
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import IntegrityError, connection
+from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import resolve, reverse
 from django.utils import timezone
-from PIL import Image
-from rest_framework import status
-from rest_framework.test import APIClient
-
-from accounts.models import ClientDocument, ClientProfile, Role
-from accounts.tests.utils import create_user, ensure_roles
-from common.models import SystemLog
 from inspections.models import Damage, Inspection, InspectionPhoto
 from interventions.models import Intervention, LockingLog, VehicleAccess
 from interventions.services.vehicle_access import activate_vehicle_access
@@ -33,6 +29,11 @@ from invoicing.services import create_invoice_for_reservation
 from invoicing.services.invoice_creation import split_tvac_amount
 from notifications.models import Notification
 from payments.models import Deposit, Payment, Refund
+from PIL import Image
+from rest_framework import status
+from rest_framework.test import APIClient
+from vehicles.models import Brand, Parking, ParkingSpace, Vehicle, VehicleCategory
+
 from reservations.models import Reservation
 from reservations.services.cancellation import calculate_cancellation_financials
 from reservations.services.pricing import (
@@ -59,7 +60,6 @@ from reservations.views import (
 	ReservationManagementListView,
 	ReservationUnlockView,
 )
-from vehicles.models import Brand, Parking, ParkingSpace, Vehicle, VehicleCategory
 
 
 class PricingSimulationDataMixin:
@@ -1158,10 +1158,12 @@ class ReservationModelTests(ReservationTestDataMixin, TestCase):
 			"EN_ATTENTE_CAUTION",
 			"EN_ATTENTE_PAIEMENT",
 			"CONFIRMEE",
+			"REAFFECTATION_REQUIRED",
 			"EN_COURS",
 			"A_CONTROLER",
 			"TERMINEE",
 			"ANNULEE",
+			"NON_UTILISEE",
 			"PAIEMENT_ECHOUE",
 		}
 		self.assertEqual({value for value, _ in Reservation.Status.choices}, expected)
@@ -1337,6 +1339,11 @@ class ReservationCreationEndpointTests(ReservationTestDataMixin, TestCase):
 	def test_moins_de_21_ans_refuse(self):
 		self.client_profile_1.date_of_birth = timezone.localdate() - timedelta(days=20 * 365)
 		self.client_profile_1.save(update_fields=["date_of_birth"])
+		ClientDocument.objects.filter(
+		    client=self.client_profile_1,
+		    document_type=ClientDocument.DocumentType.CARTE_IDENTITE,
+		    is_active=True,
+		).update(verified_date_of_birth=self.client_profile_1.date_of_birth)
 		self.client_api.force_authenticate(self.client_user_1)
 
 		response = self.client_api.post(self.url, self._payload(), format="json")
@@ -2620,11 +2627,12 @@ class ReservationVehicleAccessTests(ReservationTestDataMixin, TestCase):
 			).exists()
 		)
 
-	def test_unlock_is_refused_before_h_minus_15(self):
+	@override_settings(VEHICLE_UNLOCK_EARLY_TOLERANCE_MINUTES=30)
+	def test_unlock_is_refused_before_h_minus_30(self):
 		reservation = self._create_reservation(
 			client=self.client_profile_1,
 			status=Reservation.Status.EN_COURS,
-			start_at=timezone.now() + timedelta(minutes=20),
+			start_at=timezone.now() + timedelta(minutes=31),
 			end_at=timezone.now() + timedelta(hours=4),
 		)
 		self._make_active_access(reservation)
@@ -2802,17 +2810,6 @@ class ReservationManagementCompletionTests(ReservationTestDataMixin, TestCase):
 			status=status,
 			authorized_at=timezone.now(),
 			stripe_payment_intent_id="pi_dep_complete_001" if mode == Deposit.Mode.STRIPE_TEST else None,
-		)
-		Intervention.objects.create(
-			reservation=reservation,
-			vehicle=reservation.vehicle,
-			created_by=self.manager_user,
-			reference="INT-COMP-002",
-			intervention_type=Intervention.Type.NETTOYAGE,
-			status=Intervention.Status.TERMINEE,
-			assigned_to=cleaner,
-			started_at=timezone.now() - timedelta(hours=1),
-			completed_at=timezone.now(),
 		)
 
 	def test_management_complete_routes_are_resolved(self):
@@ -3815,24 +3812,19 @@ class ReservationPaymentIntentTests(ReservationTestDataMixin, TestCase):
 		mocked_create.assert_not_called()
 
 	@patch("payments.services.payment_intents.stripe.PaymentIntent.create")
-	def test_payment_is_allowed_for_its_own_reserved_vehicle(self, mocked_create):
+	def test_payment_rejects_vehicle_with_reserved_status(self, mocked_create):
 		reservation = self._create_reservation(
 			status=Reservation.Status.EN_ATTENTE_PAIEMENT,
 			vehicle=self.vehicle_reserved,
 		)
 		self._create_authorized_deposit(reservation)
 		self.client_api.force_authenticate(self.client_user_1)
-		mocked_create.return_value = SimpleNamespace(
-			id="pi_reserved_ok",
-			status="requires_action",
-			client_secret="secret_reserved_ok",
-		)
-
 		with self.settings(STRIPE_SECRET_KEY="sk_test_123"):
 			response = self.client_api.post(self._payment_intent_url(reservation.id), {"rental_terms_accepted": True, "rental_terms_version": "1.1"}, format="json")
 
-		self.assertEqual(response.status_code, status.HTTP_200_OK)
-		self.assertEqual(response.data["client_secret"], "secret_reserved_ok")
+		self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+		self.assertEqual(response.data["code"], "RESERVATION_UNAVAILABLE")
+		mocked_create.assert_not_called()
 
 	def test_live_stripe_key_is_rejected_for_test_only_flow(self):
 		reservation = self._create_reservation(status=Reservation.Status.BROUILLON)
@@ -3850,7 +3842,7 @@ class ReservationPaymentIntentTests(ReservationTestDataMixin, TestCase):
 		start, end = self._period()
 		reservation = self._create_reservation(
 			status=Reservation.Status.EN_ATTENTE_PAIEMENT,
-			vehicle=self.vehicle_reserved,
+			vehicle=self.vehicle_available,
 			start_at=start,
 			end_at=end,
 		)
@@ -3872,14 +3864,14 @@ class ReservationPaymentIntentTests(ReservationTestDataMixin, TestCase):
 		start, end = self._period()
 		reservation = self._create_reservation(
 			status=Reservation.Status.EN_ATTENTE_PAIEMENT,
-			vehicle=self.vehicle_reserved,
+			vehicle=self.vehicle_available,
 			start_at=start,
 			end_at=end,
 		)
 		self._create_authorized_deposit(reservation)
 		self._create_reservation(
 			client=self.client_profile_2,
-			vehicle=self.vehicle_reserved,
+			vehicle=self.vehicle_available,
 			status=Reservation.Status.CONFIRMEE,
 			start_at=start + timedelta(minutes=15),
 			end_at=end - timedelta(minutes=15),

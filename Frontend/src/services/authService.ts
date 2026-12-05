@@ -1,7 +1,6 @@
 import api from './api'
 import type {
   AuthResponse,
-  AuthTokens,
   AuthUser,
   ClientDocument,
   ClientDocumentListResponse,
@@ -44,11 +43,6 @@ export async function resetPassword(payload: PasswordResetConfirmRequest): Promi
 
 export async function getCurrentUser(): Promise<AuthUser> {
   const { data } = await api.get<AuthUser>('/auth/me/', { timeout: 15000 })
-  return data
-}
-
-export async function refreshAccessToken(refreshToken: string): Promise<AuthTokens> {
-  const { data } = await api.post<AuthTokens>('/auth/token/refresh/', { refresh: refreshToken })
   return data
 }
 

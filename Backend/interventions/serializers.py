@@ -5,6 +5,8 @@ from datetime import datetime, time
 
 from django.utils import timezone
 
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from accounts.models import User
@@ -207,6 +209,7 @@ class InterventionManagementResponseSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
+    @extend_schema_field(TechnicalInspectionSummarySerializer(allow_null=True))
     def get_check_in(self, obj):
         technical_inspection = obj.technical_inspections.filter(phase=TechnicalInspection.Phase.INITIAL).order_by("id").first()
         if technical_inspection is None:
@@ -215,12 +218,14 @@ class InterventionManagementResponseSerializer(serializers.ModelSerializer):
             return None
         return TechnicalInspectionSummarySerializer(technical_inspection, context=self.context).data
 
+    @extend_schema_field(TechnicalInspectionSummarySerializer(allow_null=True))
     def get_check_out(self, obj):
         technical_inspection = obj.technical_inspections.filter(phase=TechnicalInspection.Phase.FINAL).order_by("id").first()
         if technical_inspection is None:
             return None
         return TechnicalInspectionSummarySerializer(technical_inspection, context=self.context).data
 
+    @extend_schema_field(OpenApiTypes.ANY)
     def get_work_data(self, obj):
         if not obj.report:
             return None
@@ -235,6 +240,7 @@ class InterventionManagementResponseSerializer(serializers.ModelSerializer):
 
         return payload.get("work_in_progress")
 
+    @extend_schema_field(OpenApiTypes.ANY)
     def get_final_report(self, obj):
         if not obj.report:
             return None

@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.apps import apps
 from django.db import transaction
 
 from invoicing.models import Invoice, InvoiceLine
-
 
 VAT_RATE = Decimal("0.21")
 _TWO_PLACES = Decimal("0.01")
@@ -23,7 +22,7 @@ def split_tvac_amount(tvac_amount: Decimal) -> tuple[Decimal, Decimal]:
     Arrondi a deux decimales (ROUND_HALF_UP) ; HTVA + TVA == TVAC exactement.
     """
     tvac = Decimal(tvac_amount).quantize(_TWO_PLACES)
-    htva = (tvac / (Decimal("1") + VAT_RATE)).quantize(_TWO_PLACES, rounding=ROUND_HALF_UP)
+    htva = (tvac / (Decimal(1) + VAT_RATE)).quantize(_TWO_PLACES, rounding=ROUND_HALF_UP)
     return htva, tvac - htva
 
 

@@ -1,15 +1,15 @@
 from datetime import date, datetime, time, timedelta
 
+from accounts.models import ClientDocument, ClientProfile, Role
+from accounts.tests.utils import create_user, ensure_roles
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
-
-from accounts.models import ClientDocument, ClientProfile, Role
-from accounts.tests.utils import create_user, ensure_roles
-from reservations.models import Reservation
 from vehicles.models import Brand, Parking, ParkingSpace, Vehicle, VehicleCategory
+
+from reservations.models import Reservation
 
 
 class TfeMvpReservationsApiTests(TestCase):
@@ -41,6 +41,7 @@ class TfeMvpReservationsApiTests(TestCase):
             client=cls.client_profile,
             document_type=ClientDocument.DocumentType.CARTE_IDENTITE,
             document_number="ID-TFE-1",
+            verified_date_of_birth=cls.client_profile.date_of_birth,
             file="client_documents/id_tfe_1.pdf",
             expiration_date=expiration,
             status=ClientDocument.Status.VALIDE,

@@ -1,28 +1,30 @@
 from __future__ import annotations
 
 import logging
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Any
 
 import stripe
+from accounts.models import Role
+from accounts.services import (
+    check_vehicle_compatibility_for_client,
+    validate_client_for_reservation,
+)
+from common.models import SystemLog
+from common.services import create_system_log
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.utils import timezone
-
-from accounts.models import Role
-from accounts.services import check_vehicle_compatibility_for_client, validate_client_for_reservation
-from notifications.services import create_notification
-from common.models import SystemLog
-from common.services import create_system_log
 from interventions.services.vehicle_access import activate_vehicle_access
-from payments.models import Deposit, Payment, Refund, StripeEvent
+from notifications.services import create_notification
 from reservations.models import Reservation
 from vehicles.models import Vehicle
 from vehicles.services import AvailabilityValidationError, is_vehicle_available
 
+from payments.models import Deposit, Payment, Refund, StripeEvent
 
 SUPPORTED_STRIPE_EVENT_TYPES = {
     "payment_intent.amount_capturable_updated",
@@ -97,7 +99,7 @@ def _clean_failure_text(value: Any) -> str | None:
 
 
 def _amount_to_minor_units(amount: Decimal) -> int:
-    return int((amount * Decimal("100")).quantize(Decimal("1")))
+    return int((amount * Decimal(100)).quantize(Decimal(1)))
 
 
 def _parse_stripe_amount(amount: Any) -> int:
@@ -298,7 +300,7 @@ def _payment_terminal_state_matches_event(*, payment: Payment, event_type: str) 
 
 def _deposit_terminal_state_matches_event(*, deposit: Deposit, event_type: str) -> bool:
     return (
-        (event_type == "payment_intent.amount_capturable_updated" and deposit.status == Deposit.Status.AUTORISEE)
+        event_type == "payment_intent.amount_capturable_updated" and deposit.status == Deposit.Status.AUTORISEE
     )
 
 

@@ -11,22 +11,22 @@ Données volontairement masquées pour la sécurité:
 - Aucune donnée bancaire
 """
 
-from rest_framework import serializers
-
 from django.db.models import Prefetch
 from django.utils import timezone
-
-from accounts.models import ClientProfile
+from drf_spectacular.utils import extend_schema_field
 from inspections.models import Damage, Inspection
-from inspections.serializers import InspectionDamageReadSerializer, InspectionPhotoReadSerializer
-from interventions.models import Intervention
+from inspections.serializers import (
+    InspectionDamageReadSerializer,
+    InspectionPhotoReadSerializer,
+)
 from interventions.serializers import InterventionManagementResponseSerializer
 from payments.models import Deposit
-from reservations.models import Reservation, ReservationAdditionalCharge
-from reservations.services.return_charges import calculate_return_charges
+from rest_framework import serializers
 from vehicles.models import Vehicle
 from vehicles.serializers.public import VehiclePhotoPublicSerializer
 
+from reservations.models import Reservation, ReservationAdditionalCharge
+from reservations.services.return_charges import calculate_return_charges
 
 REVIEW_TRIGGER_SEVERITIES = {Damage.Severity.ACCEPTABLE, Damage.Severity.GRAVE}
 
@@ -107,6 +107,7 @@ class ReservationManagementVehicleSummarySerializer(serializers.Serializer):
     parking_space_number = serializers.CharField(source="parking_space.number", read_only=True)
     main_photo = serializers.SerializerMethodField()
 
+    @extend_schema_field(VehiclePhotoPublicSerializer(allow_null=True))
     def get_main_photo(self, obj):
         photos = list(obj.photos.all())
         primary = next((photo for photo in photos if photo.is_primary), None)
@@ -121,7 +122,7 @@ class ReservationManagementInspectionSerializer(serializers.ModelSerializer):
     damages = InspectionDamageReadSerializer(many=True, read_only=True)
     completed_by_name = serializers.SerializerMethodField()
 
-    def get_completed_by_name(self, obj):
+    def get_completed_by_name(self, obj) -> str | None:
         if obj.completed_by is None:
             return None
         return obj.completed_by.get_full_name().strip() or None
@@ -183,12 +184,14 @@ class ReservationManagementPreviousSerializer(serializers.ModelSerializer):
                 return inspection
         return None
 
+    @extend_schema_field(ReservationManagementInspectionSerializer(allow_null=True))
     def get_departure_inspection(self, obj):
         inspection = self._get_inspection(obj, Inspection.Type.INITIAL)
         if inspection is None:
             return None
         return ReservationManagementInspectionSerializer(inspection, context=self.context).data
 
+    @extend_schema_field(ReservationManagementInspectionSerializer(allow_null=True))
     def get_return_inspection(self, obj):
         inspection = self._get_inspection(obj, Inspection.Type.FINAL)
         if inspection is None:
@@ -211,10 +214,10 @@ class ReservationManagementListSerializer(serializers.ModelSerializer):
     needs_review = serializers.SerializerMethodField()
     invoice_id = serializers.SerializerMethodField()
 
-    def get_needs_review(self, obj):
+    def get_needs_review(self, obj) -> bool:
         return _reservation_needs_review(obj)
 
-    def get_invoice_id(self, obj):
+    def get_invoice_id(self, obj) -> int | None:
         invoice = _primary_reservation_invoice(obj)
         return invoice.id if invoice else None
 
@@ -239,6 +242,28 @@ class ReservationManagementListSerializer(serializers.ModelSerializer):
         ]
 
 
+class ReservationManagementAdditionalChargeSerializer(serializers.ModelSerializer):
+    amount = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = ReservationAdditionalCharge
+        fields = [
+            "id",
+            "charge_type",
+            "amount",
+            "justification",
+            "status",
+            "created_at",
+            "updated_at",
+        ]
+
+
+class ReservationReturnChargesEstimateSerializer(serializers.Serializer):
+    delay_seconds = serializers.FloatField()
+    delay_fee = serializers.CharField()
+    fuel_fee = serializers.CharField(allow_null=True)
+
+
 class ReservationManagementDetailSerializer(serializers.ModelSerializer):
     """Réservation en détail pour le management."""
 
@@ -259,14 +284,14 @@ class ReservationManagementDetailSerializer(serializers.ModelSerializer):
     invoice_pdf_available = serializers.SerializerMethodField()
     return_charges_estimate = serializers.SerializerMethodField()
 
-    def get_needs_review(self, obj):
+    def get_needs_review(self, obj) -> bool:
         return _reservation_needs_review(obj)
 
-    def get_invoice_id(self, obj):
+    def get_invoice_id(self, obj) -> int | None:
         invoice = _primary_reservation_invoice(obj)
         return invoice.id if invoice else None
 
-    def get_invoice_pdf_available(self, obj):
+    def get_invoice_pdf_available(self, obj) -> bool:
         from reservations.serializers.reservation import ReservationListDetailSerializer
         return ReservationListDetailSerializer().get_invoice_pdf_available(obj)
 
@@ -327,10 +352,10 @@ class ReservationManagementDetailSerializer(serializers.ModelSerializer):
             return obj.deposits.order_by("-authorized_at", "-created_at", "-id").first()
         return deposits[0] if deposits else None
 
-    def get_deposit_status(self, obj):
+    def get_deposit_status(self, obj) -> str | None:
         return getattr(self._get_current_deposit(obj), "status", None)
 
-    def get_return_charges_editable(self, obj):
+    def get_return_charges_editable(self, obj) -> bool:
         if obj.status != Reservation.Status.A_CONTROLER:
             return False
         deposit = self._get_current_deposit(obj)
@@ -348,18 +373,21 @@ class ReservationManagementDetailSerializer(serializers.ModelSerializer):
             obj.return_charges_confirmed_at is None or ReservationAdditionalCharge.Status.PROVISOIRE in statuses
         )
 
+    @extend_schema_field(ReservationManagementInspectionSerializer(allow_null=True))
     def get_departure_inspection(self, obj):
         inspection = self._get_inspection(obj, Inspection.Type.INITIAL)
         if inspection is None:
             return None
         return ReservationManagementInspectionSerializer(inspection, context=self.context).data
 
+    @extend_schema_field(ReservationManagementInspectionSerializer(allow_null=True))
     def get_return_inspection(self, obj):
         inspection = self._get_inspection(obj, Inspection.Type.FINAL)
         if inspection is None:
             return None
         return ReservationManagementInspectionSerializer(inspection, context=self.context).data
 
+    @extend_schema_field(ReservationReturnChargesEstimateSerializer(allow_null=True))
     def get_return_charges_estimate(self, obj):
         departure = self._get_inspection(obj, Inspection.Type.INITIAL)
         returned = self._get_inspection(obj, Inspection.Type.FINAL)
@@ -377,6 +405,7 @@ class ReservationManagementDetailSerializer(serializers.ModelSerializer):
             "fuel_fee": str(charges.fuel_fee) if charges.fuel_fee is not None else None,
         }
 
+    @extend_schema_field(ReservationManagementPreviousSerializer(allow_null=True))
     def get_previous_reservation(self, obj):
         """Return the closest earlier reservation of the same vehicle, if any.
 
@@ -406,6 +435,7 @@ class ReservationManagementDetailSerializer(serializers.ModelSerializer):
             return None
         return ReservationManagementPreviousSerializer(previous, context=self.context).data
 
+    @extend_schema_field(ReservationManagementInspectionSerializer(allow_null=True))
     def get_vehicle_reference_inspection(self, obj):
         inspections = getattr(obj.vehicle, "prefetched_reference_inspections", None)
         if inspections is None:
@@ -421,6 +451,7 @@ class ReservationManagementDetailSerializer(serializers.ModelSerializer):
             return None
         return ReservationManagementInspectionSerializer(inspection, context=self.context).data
 
+    @extend_schema_field(InterventionManagementResponseSerializer(many=True))
     def get_interventions(self, obj):
         interventions = getattr(obj, "prefetched_interventions", None)
         if interventions is None:
@@ -437,6 +468,7 @@ class ReservationManagementDetailSerializer(serializers.ModelSerializer):
             )
         return InterventionManagementResponseSerializer(interventions, many=True, context=self.context).data
 
+    @extend_schema_field(ReservationManagementAdditionalChargeSerializer(many=True))
     def get_additional_charges(self, obj):
         charges = getattr(obj, "prefetched_additional_charges", None)
         if charges is None:
@@ -483,22 +515,6 @@ class ReservationManagementIssueResponseSerializer(serializers.Serializer):
     message = serializers.CharField(read_only=True)
     reservation = ReservationManagementDetailSerializer(read_only=True)
     intervention = InterventionManagementResponseSerializer(read_only=True, allow_null=True)
-
-
-class ReservationManagementAdditionalChargeSerializer(serializers.ModelSerializer):
-    amount = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
-
-    class Meta:
-        model = ReservationAdditionalCharge
-        fields = [
-            "id",
-            "charge_type",
-            "amount",
-            "justification",
-            "status",
-            "created_at",
-            "updated_at",
-        ]
 
 
 class ReservationManagementAdditionalChargeWriteSerializer(serializers.Serializer):
@@ -580,6 +596,7 @@ class ReservationReplacementVehicleSerializer(serializers.Serializer):
     parking_space_number = serializers.CharField(source="parking_space.number", read_only=True)
     main_photo = serializers.SerializerMethodField()
 
+    @extend_schema_field(VehiclePhotoPublicSerializer(allow_null=True))
     def get_main_photo(self, obj):
         photos = list(obj.photos.all())
         primary = next((photo for photo in photos if photo.is_primary), None)

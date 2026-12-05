@@ -1,6 +1,10 @@
+import logging
+
+from common.models import SystemLog
+from common.services import create_system_log
 from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError as DjangoValidationError
 from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.http import urlsafe_base64_decode
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -10,8 +14,8 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from accounts.models import User
 from accounts.services.registration import CURRENT_TERMS_VERSION
 from accounts.validators import validate_person_name, validate_phone_number
-from common.models import SystemLog
-from common.services import create_system_log
+
+logger = logging.getLogger(__name__)
 
 
 def _validate_new_password(password, user, field):
@@ -140,8 +144,7 @@ class LoginSerializer(TokenObtainPairSerializer):
                     ip_address=_extract_request_ip(self.context.get("request")),
                 )
             except Exception:
-                # Logging must never alter the existing authentication response.
-                pass
+                logger.warning("Unable to persist the failed-login audit record.")
             raise AuthenticationFailed("Identifiants invalides.") from exc
 
         user = self.user

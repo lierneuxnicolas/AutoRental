@@ -93,7 +93,14 @@ export default function DepartureInspectionConfirmationPage() {
     enabled: typeof vehicleId === 'number' && vehicleId > 0,
   })
 
+  const missingVehicleState = inspection && inspection.status !== 'TERMINE'
+    && (inspection.mileage == null || inspection.energy_level_percent == null)
+  const confirmationError = missingVehicleState
+    ? "Impossible de finaliser automatiquement: kilometrage ou niveau d'energie manquant. Revenez a l'etape Etat du vehicule pour completer ces donnees."
+    : completionFailedMessage
+
   const completionMutation = useMutation({
+    onMutate: () => setIsAwaitingAutoCompletion(true),
     mutationFn: () => {
       if (!inspection || inspection.id <= 0) {
         throw new Error('Inspection introuvable.')
@@ -121,29 +128,14 @@ export default function DepartureInspectionConfirmationPage() {
   })
 
   useEffect(() => {
-    if (!reservationQuery.data || completionAttemptedRef.current || completionFailedMessage) {
-      return
-    }
-
-    if (!inspection) {
-      return
-    }
-
-    if (inspection.status === 'TERMINE') {
-      return
-    }
-
-    if (inspection.mileage == null || inspection.energy_level_percent == null) {
-      completionAttemptedRef.current = true
-      setCompletionFailedMessage('Impossible de finaliser automatiquement: kilometrage ou niveau d\'energie manquant. Revenez a l\'etape Etat du vehicule pour completer ces donnees.')
+    if (!reservationQuery.data || !inspection || inspection.status === 'TERMINE'
+      || missingVehicleState || completionAttemptedRef.current || completionFailedMessage) {
       return
     }
 
     completionAttemptedRef.current = true
-    setIsAwaitingAutoCompletion(true)
-    setCompletionFailedMessage(null)
-    void completionMutation.mutateAsync()
-  }, [completionFailedMessage, completionMutation, inspection, reservationQuery.data])
+    completionMutation.mutate()
+  }, [completionFailedMessage, completionMutation, inspection, missingVehicleState, reservationQuery.data])
 
   useEffect(() => {
     if (!isAwaitingAutoCompletion) {
@@ -203,13 +195,13 @@ export default function DepartureInspectionConfirmationPage() {
     )
   }
 
-  if (completionFailedMessage) {
+  if (confirmationError) {
     return (
       <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="relative left-1/2 mb-6 w-[min(100vw-2rem,72rem)] -translate-x-1/2 sm:w-[min(100vw-3rem,72rem)] lg:w-[min(100vw-4rem,72rem)]">
           <ReservationProgressBanner className="mb-6 sm:mb-8" steps={steps} />
         </div>
-        <Alert className="mb-4" variant="danger" title={t('client.confirmation_impossible')} message={clientDisplay(t, completionFailedMessage)} />
+        <Alert className="mb-4" variant="danger" title={t('client.confirmation_impossible')} message={clientDisplay(t, confirmationError)} />
         <div className="flex justify-center">
           <Link to={`/client/reservations/${reservationId}/departure-inspection/vehicle-state`}>
             <Button variant="secondary">{t('client.retour_a_l_etape_etat_du_vehicule')}</Button>

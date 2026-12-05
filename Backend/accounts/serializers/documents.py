@@ -56,12 +56,12 @@ class ClientDocumentReadSerializer(serializers.ModelSerializer):
             "file",
         )
 
-    def get_file(self, obj):
+    def get_file(self, obj) -> str | None:
         if not obj.file:
             return None
         return reverse("accounts:users-me-documents-file", kwargs={"pk": obj.pk})
 
-    def get_status(self, obj):
+    def get_status(self, obj) -> str:
         return get_effective_document_status(obj)
 
 
@@ -228,7 +228,7 @@ class ManagerClientDocumentListSerializer(serializers.ModelSerializer):
             "validated_by_email",
         )
 
-    def get_status(self, obj):
+    def get_status(self, obj) -> str:
         return get_effective_document_status(obj)
 
 
@@ -271,15 +271,15 @@ class ManagerClientDocumentDetailSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
-    def get_file(self, obj):
+    def get_file(self, obj) -> str | None:
         if not obj.file:
             return None
         return reverse("accounts:management-documents-file", kwargs={"pk": obj.pk})
 
-    def get_status(self, obj):
+    def get_status(self, obj) -> str:
         return get_effective_document_status(obj)
 
-    def get_client_profile_status(self, obj):
+    def get_client_profile_status(self, obj) -> str:
         return get_effective_profile_status(obj.client)
 
 

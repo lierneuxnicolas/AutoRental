@@ -314,12 +314,13 @@ def validate_availability_period(*, start, end, minimum_hours=None):
             "La date de debut ne peut pas etre dans le passe.",
         )
 
-    if minimum_hours is not None:
-        if isinstance(minimum_hours, bool) or not isinstance(minimum_hours, Real) or minimum_hours < 0:
-            _raise_validation_error(
-                "INVALID_MINIMUM_HOURS",
-                "La duree minimale doit etre un nombre positif ou nul.",
-            )
+    if minimum_hours is not None and (
+        isinstance(minimum_hours, bool) or not isinstance(minimum_hours, Real) or minimum_hours < 0
+    ):
+        _raise_validation_error(
+            "INVALID_MINIMUM_HOURS",
+            "La duree minimale doit etre un nombre positif ou nul.",
+        )
 
     duration_hours = calculate_duration_hours(normalized_start, normalized_end)
 

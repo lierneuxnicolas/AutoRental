@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.test import TestCase
 from django.utils import timezone
@@ -51,8 +51,8 @@ class Tfe81VehiclesApiTests(TestCase):
         self.client_api = APIClient()
 
     def test_09_available_vehicles_endpoint_returns_200(self):
-        start = (timezone.now() + timedelta(hours=4)).replace(minute=0, second=0, microsecond=0)
-        end = start + timedelta(hours=2)
+        start = timezone.make_aware(datetime.combine(timezone.localdate() + timedelta(days=1), time(10)))
+        end = start + timedelta(days=1)
 
         response = self.client_api.get(
             "/api/v1/vehicles/available/",

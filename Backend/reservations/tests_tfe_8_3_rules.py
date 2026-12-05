@@ -1,14 +1,14 @@
 from datetime import datetime, time, timedelta
 from unittest.mock import patch
 
+from accounts.models import ClientDocument, ClientProfile
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+from payments.models import Deposit
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from accounts.models import ClientDocument, ClientProfile
-from payments.models import Deposit
 from reservations.models import Reservation
 from reservations.tests import ReservationTestDataMixin
 
@@ -37,6 +37,11 @@ class Tfe83ReservationRulesTests(ReservationTestDataMixin, TestCase):
     def test_01_underage_client_reservation_is_refused(self):
         self.client_profile_1.date_of_birth = timezone.localdate() - timedelta(days=20 * 365)
         self.client_profile_1.save(update_fields=["date_of_birth", "updated_at"])
+        ClientDocument.objects.filter(
+            client=self.client_profile_1,
+            document_type=ClientDocument.DocumentType.CARTE_IDENTITE,
+            is_active=True,
+        ).update(verified_date_of_birth=self.client_profile_1.date_of_birth)
         start_at, end_at = self._period()
 
         response = self.client_api.post(

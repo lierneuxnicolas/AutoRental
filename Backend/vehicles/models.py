@@ -1,5 +1,5 @@
-from decimal import Decimal
 from datetime import date
+from decimal import Decimal
 
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
@@ -112,14 +112,14 @@ class Parking(models.Model):
 		decimal_places=6,
 		null=True,
 		blank=True,
-		validators=[MinValueValidator(Decimal("-90")), MaxValueValidator(Decimal("90"))],
+		validators=[MinValueValidator(Decimal(-90)), MaxValueValidator(Decimal(90))],
 	)
 	longitude = models.DecimalField(
 		max_digits=9,
 		decimal_places=6,
 		null=True,
 		blank=True,
-		validators=[MinValueValidator(Decimal("-180")), MaxValueValidator(Decimal("180"))],
+		validators=[MinValueValidator(Decimal(-180)), MaxValueValidator(Decimal(180))],
 	)
 	capacity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
 	is_active = models.BooleanField(default=True)

@@ -4,17 +4,16 @@ from decimal import Decimal
 from typing import Any
 
 import stripe
+from accounts.models import Role
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import DecimalField, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
-
+from inspections.models import Inspection
 from invoicing.models import Invoice, InvoiceLine
 from invoicing.services import create_invoice_for_reservation
-from accounts.models import Role
-from inspections.models import Inspection
 from notifications.services import create_notification, notify_users_with_roles
 from payments.models import Payment, Refund
 from payments.services.deposits import (
@@ -22,8 +21,8 @@ from payments.services.deposits import (
     mark_authorized_deposit_for_verification,
     release_authorized_deposit,
 )
-from reservations.models import Reservation
 
+from reservations.models import Reservation
 
 # ==============================================================================
 # Statuts annulables
@@ -64,10 +63,7 @@ def is_status_cancellable(status: str, *, reservation: Reservation | None = None
 
     if reservation is not None:
         return reservation.start_at > timezone.now()
-    if status == Reservation.Status.CONFIRMEE:
-        return False
-
-    return True
+    return status != Reservation.Status.CONFIRMEE
 
 
 # ==============================================================================
@@ -182,7 +178,7 @@ def build_cancellation_preview(*, reservation: Reservation, now=None) -> Cancell
 
 
 def _to_minor_units(amount: Decimal) -> int:
-    return int((amount * Decimal("100")).quantize(Decimal("1")))
+    return int((amount * Decimal(100)).quantize(Decimal(1)))
 
 
 def _format_eur_amount(amount: Decimal) -> str:

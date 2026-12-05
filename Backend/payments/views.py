@@ -1,5 +1,4 @@
 import logging
-import json
 
 import stripe
 from django.conf import settings
@@ -11,7 +10,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from payments.services import StripeWebhookProcessingError, process_stripe_event
-
 
 logger = logging.getLogger(__name__)
 

@@ -2,17 +2,17 @@ from datetime import date, timedelta
 from unittest.mock import MagicMock, patch
 
 from azure.core.exceptions import ResourceNotFoundError
+from common.models import SystemLog
 from django.core import mail
 from django.core.files.base import ContentFile
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
+from notifications.models import Notification
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from accounts.models import ClientDocument, ClientProfile, Role
-from common.models import SystemLog
-from notifications.models import Notification
 
 from .utils import create_user, ensure_roles
 
@@ -336,9 +336,7 @@ class DocumentManagementEndpointsTests(APITestCase):
 
         response = self.client.post(
             reverse("accounts:management-documents-validate", kwargs={"pk": license_document.pk}),
-            self._verification_payload(license_document, **{
-                "driving_license_transmission": "MANUAL_AND_AUTOMATIC",
-            }),
+            self._verification_payload(license_document, driving_license_transmission="MANUAL_AND_AUTOMATIC"),
             format="json",
         )
 
@@ -369,9 +367,7 @@ class DocumentManagementEndpointsTests(APITestCase):
 
         response = self.client.post(
             reverse("accounts:management-documents-validate", kwargs={"pk": license_document.pk}),
-            self._verification_payload(license_document, **{
-                "driving_license_transmission": "AUTOMATIC_ONLY",
-            }),
+            self._verification_payload(license_document, driving_license_transmission="AUTOMATIC_ONLY"),
             format="json",
         )
 
@@ -449,9 +445,7 @@ class DocumentManagementEndpointsTests(APITestCase):
 
         response = self.client.post(
             reverse("accounts:management-documents-validate", kwargs={"pk": license_document.pk}),
-            self._verification_payload(license_document, **{
-                "driving_license_transmission": "AUTOMATIC_ONLY",
-            }),
+            self._verification_payload(license_document, driving_license_transmission="AUTOMATIC_ONLY"),
             format="json",
         )
 

@@ -2,29 +2,28 @@ from datetime import datetime
 from decimal import Decimal
 
 import pymupdf
-from django.urls import reverse
-from django.utils import timezone
-from rest_framework import status
-from rest_framework.test import APIClient
-
 from accounts.models import ClientProfile, Role
 from accounts.tests.utils import create_user, ensure_roles
-from invoicing.models import Invoice, InvoiceLine
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
 from payments.models import Deposit, Payment
 from reservations.models import Reservation
+from rest_framework import status
+from rest_framework.test import APIClient
 from vehicles.models import Brand, Parking, ParkingSpace, Vehicle, VehicleCategory
-from django.test import TestCase
 
+from invoicing.models import Invoice, InvoiceLine
 from invoicing.services.pdf_generator import (
 	LOGO_PATH,
 	build_invoice_pdf,
-	format_french_date,
 	format_deposit_status,
 	format_french_amount,
+	format_french_date,
 	format_french_datetime,
+	format_french_percentage,
 	format_invoice_status,
 	format_payment_status,
-	format_french_percentage,
 )
 
 
@@ -214,7 +213,7 @@ class InvoiceDownloadEndpointTests(TestCase):
 			self.assertIn(line, pdf_text)
 		self.assertNotIn(self.client_user.email, pdf_text)
 		self.assertIn("Numéro:", pdf_text)
-		self.assertIn(invoice_details := self.invoice.number, pdf_text)
+		self.assertIn(self.invoice.number, pdf_text)
 		self.assertIn("Date d'émission:", pdf_text)
 		self.assertIn(format_french_date(self.invoice.issue_date), pdf_text)
 		self.assertIn("Statut:", pdf_text)
@@ -458,7 +457,10 @@ class AdditionalChargesInvoiceTests(ReservationTestDataMixin, TestCase):
 		self.assertEqual(response["Content-Type"], "application/pdf")
 
 	def test_existing_rental_invoice_is_preserved(self):
-		from invoicing.services import create_additional_charges_invoice, create_invoice_for_reservation
+		from invoicing.services import (
+			create_additional_charges_invoice,
+			create_invoice_for_reservation,
+		)
 
 		rental_invoice = create_invoice_for_reservation(self.reservation)
 		self._create_deposit(captured_amount=Decimal("110.50"))
@@ -472,7 +474,10 @@ class AdditionalChargesInvoiceTests(ReservationTestDataMixin, TestCase):
 		self.assertEqual(self.reservation.invoices.count(), 2)
 
 	def test_invoice_requires_confirmed_settlement(self):
-		from invoicing.services import InvoiceCreationNotAvailable, create_additional_charges_invoice
+		from invoicing.services import (
+			InvoiceCreationNotAvailable,
+			create_additional_charges_invoice,
+		)
 
 		self._create_deposit(status=Deposit.Status.AUTORISEE)
 		self._create_validated_charge("DEGATS", "110.50")
@@ -481,7 +486,10 @@ class AdditionalChargesInvoiceTests(ReservationTestDataMixin, TestCase):
 			create_additional_charges_invoice(self.reservation)
 
 	def test_invoice_requires_known_captured_amount(self):
-		from invoicing.services import InvoiceCreationNotAvailable, create_additional_charges_invoice
+		from invoicing.services import (
+			InvoiceCreationNotAvailable,
+			create_additional_charges_invoice,
+		)
 
 		self._create_deposit(captured_amount=None)
 		self._create_validated_charge("DEGATS", "110.50")
@@ -527,9 +535,10 @@ class VatVentilationTests(ReservationTestDataMixin, TestCase):
 		self.assertEqual(line.total_price, expected_htva)
 
 	def test_complementary_invoice_taxes_services_but_not_damage_indemnity(self):
+		from reservations.models import ReservationAdditionalCharge
+
 		from invoicing.services import create_additional_charges_invoice
 		from invoicing.services.invoice_creation import split_tvac_amount
-		from reservations.models import ReservationAdditionalCharge
 
 		Deposit.objects.create(
 			reservation=self.reservation,
@@ -590,6 +599,7 @@ class VatVentilationTests(ReservationTestDataMixin, TestCase):
 
 	def test_legacy_pdf_is_not_regenerated(self):
 		from django.core.files.base import ContentFile
+
 		from invoicing.services.pdf_generator import ensure_invoice_pdf
 
 		invoice = Invoice.objects.create(

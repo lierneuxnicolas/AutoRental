@@ -1,30 +1,31 @@
+import logging
 import os
 import uuid
-import logging
 from dataclasses import dataclass
 from decimal import Decimal
 
-from django.conf import settings
-from django.core.mail import send_mail
-from django.db import models
-from django.db import transaction
-from django.utils import timezone
-
 from common.models import SystemLog
 from common.services import create_system_log
-from inspections.models import InspectionPhoto
+from django.conf import settings
+from django.core.mail import send_mail
+from django.db import models, transaction
+from django.utils import timezone
+from inspections.models import Inspection, InspectionPhoto
 from inspections.serializers import InspectionPhotoCreateSerializer
-from invoicing.services import InvoiceCreationNotAvailable, create_additional_charges_invoice, create_invoice_for_reservation
-from interventions.services import create_intervention
 from interventions.models import Intervention
-from inspections.models import Inspection
+from interventions.services import create_intervention
 from invoicing.models import Invoice
+from invoicing.services import (
+    InvoiceCreationNotAvailable,
+    create_additional_charges_invoice,
+    create_invoice_for_reservation,
+)
 from notifications.services import create_notification
 from payments.models import Deposit, Payment, Refund
-from reservations.models import Reservation, ReservationAdditionalCharge
-from reservations.services.return_charges import calculate_return_charges
 from vehicles.models import Vehicle
 
+from reservations.models import Reservation, ReservationAdditionalCharge
+from reservations.services.return_charges import calculate_return_charges
 
 RESERVATION_COMPLETED_NOTIFICATION_TYPE = "RESERVATION_COMPLETED"
 RETURN_ISSUE_REPORTED_NOTIFICATION_TYPE = "RETURN_ISSUE_REPORTED"
@@ -53,7 +54,7 @@ def _build_frontend_invoices_url() -> str | None:
     frontend_url = (getattr(settings, "FRONTEND_URL", "") or "").strip()
     if not frontend_url:
         return None
-    if not (frontend_url.startswith("http://") or frontend_url.startswith("https://")):
+    if not frontend_url.startswith(("http://", "https://")):
         return None
     return f"{frontend_url.rstrip('/')}/invoices"
 
@@ -123,10 +124,6 @@ def _has_completed_final_inspection(*, reservation: Reservation) -> bool:
         inspection_type=Inspection.Type.FINAL,
         status=Inspection.Status.TERMINE,
     ).exists()
-
-
-def _has_pending_or_active_intervention(*, reservation: Reservation) -> bool:
-    return reservation.interventions.exclude(status=Intervention.Status.TERMINEE).exists()
 
 
 def _get_completed_final_inspection(*, reservation: Reservation) -> Inspection:
@@ -543,7 +540,10 @@ def report_return_issue(
 
 
 def complete_reservation(*, reservation: Reservation, requested_by) -> Reservation:
-    from payments.services.deposits import DepositReleaseError, release_authorized_deposit
+    from payments.services.deposits import (
+        DepositReleaseError,
+        release_authorized_deposit,
+    )
 
     with transaction.atomic():
         locked = (

@@ -61,7 +61,7 @@ class InvoiceDetailSerializer(serializers.ModelSerializer):
 		]
 		read_only_fields = fields
 
-	def get_pdf_url(self, obj):
+	def get_pdf_url(self, obj) -> str | None:
 		request = self.context.get("request")
 		if not obj.pdf_file:
 			return None

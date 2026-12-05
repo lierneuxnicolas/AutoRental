@@ -1,6 +1,9 @@
 from django.core.management.base import BaseCommand
 
-from reservations.services.expiration import expire_missed_reservations, expire_stale_draft_reservations
+from reservations.services.expiration import (
+    expire_missed_reservations,
+    expire_stale_draft_reservations,
+)
 
 
 class Command(BaseCommand):
@@ -13,23 +16,13 @@ class Command(BaseCommand):
         missed_stats = expire_missed_reservations()
         self.stdout.write(
             self.style.SUCCESS(
-                "Reservations manquees: analysees={analyzed} non_utilisees={non_utilized} ignorees={ignored} erreurs={errors}".format(
-                    analyzed=missed_stats.analyzed,
-                    non_utilized=missed_stats.non_utilized,
-                    ignored=missed_stats.ignored,
-                    errors=missed_stats.errors,
-                )
+                f"Reservations manquees: analysees={missed_stats.analyzed} non_utilisees={missed_stats.non_utilized} ignorees={missed_stats.ignored} erreurs={missed_stats.errors}"
             )
         )
 
         draft_stats = expire_stale_draft_reservations()
         self.stdout.write(
             self.style.SUCCESS(
-                "Brouillons expires: analysees={analyzed} annulees={cancelled} ignorees={ignored} erreurs={errors}".format(
-                    analyzed=draft_stats.analyzed,
-                    cancelled=draft_stats.cancelled,
-                    ignored=draft_stats.ignored,
-                    errors=draft_stats.errors,
-                )
+                f"Brouillons expires: analysees={draft_stats.analyzed} annulees={draft_stats.cancelled} ignorees={draft_stats.ignored} erreurs={draft_stats.errors}"
             )
         )

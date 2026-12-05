@@ -1,5 +1,7 @@
 from django.db.models import Sum
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -15,6 +17,22 @@ from vehicles.services.availability import get_currently_available_vehicles
 class ManagerDashboardView(APIView):
     permission_classes = [IsAuthenticated, IsManagerOrAdministrator]
 
+    @extend_schema(responses=inline_serializer(
+        name="ManagerDashboard",
+        fields={
+            "pending_documents": serializers.IntegerField(min_value=0),
+            "available_vehicles": serializers.IntegerField(min_value=0),
+            "reservations_to_check": serializers.IntegerField(min_value=0),
+            "active_users": serializers.IntegerField(min_value=0),
+            "open_interventions": serializers.IntegerField(min_value=0),
+            "revenue": inline_serializer(name="ManagerDashboardRevenue", fields={
+                "amount": serializers.CharField(),
+                "currency": serializers.ChoiceField(choices=["EUR"]),
+                "period_start": serializers.DateField(),
+                "period_end": serializers.DateField(),
+            }),
+        },
+    ))
     def get(self, request):
         now = timezone.now()
         local_now = timezone.localtime(now)

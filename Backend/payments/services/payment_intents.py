@@ -5,20 +5,20 @@ from decimal import Decimal
 from typing import Any
 
 import stripe
-from django.conf import settings
-from django.db import transaction
-from django.utils import timezone
-
 from accounts.models import Role
 from accounts.services import (
     check_vehicle_compatibility_for_client,
     validate_client_for_reservation,
 )
-from payments.models import Deposit, Payment
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
 from reservations.models import Reservation
 from reservations.services.pricing import PricingError, calculate_price_simulation
 from vehicles.models import Vehicle
 from vehicles.services import AvailabilityValidationError, is_vehicle_available
+
+from payments.models import Deposit, Payment
 
 ALLOWED_PAYMENT_METHOD_TYPES = ["card", "bancontact"]
 PAYMENT_INTENT_CONFIGURATION_VERSION = "v2"
@@ -39,7 +39,7 @@ def _raise_payment_intent_error(code: str, message: str, *, details: dict[str, A
 
 
 def _amount_to_minor_units(amount: Decimal) -> int:
-    return int((amount * Decimal("100")).quantize(Decimal("1")))
+    return int((amount * Decimal(100)).quantize(Decimal(1)))
 
 
 def _status_from_stripe(stripe_status: str) -> str:

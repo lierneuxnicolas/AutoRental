@@ -3,6 +3,8 @@ from pathlib import Path
 from django.conf import settings
 from django.http import FileResponse
 from django_filters.rest_framework import DjangoFilterBackend
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound
 from rest_framework.filters import OrderingFilter, SearchFilter
@@ -37,6 +39,10 @@ class BackupRecordListView(ListAPIView):
 class BackupRecordCreateView(APIView):
     permission_classes = [IsAdministrator]
 
+    @extend_schema(
+        request=None,
+        responses={201: BackupRecordSerializer, 403: OpenApiResponse(description="Acc?s administrateur requis.")},
+    )
     def post(self, request):
         backup_record = create_database_backup()
         serializer = BackupRecordSerializer(backup_record)
@@ -46,6 +52,11 @@ class BackupRecordCreateView(APIView):
 class BackupRecordDownloadView(APIView):
     permission_classes = [IsAdministrator]
 
+    @extend_schema(responses={
+        (200, "application/sql"): OpenApiTypes.BINARY,
+        403: OpenApiResponse(description="Acc?s administrateur requis."),
+        404: OpenApiResponse(description="Sauvegarde introuvable ou indisponible."),
+    })
     def get(self, request, pk: int):
         backup_record = BackupRecord.objects.filter(pk=pk).first()
         if backup_record is None:

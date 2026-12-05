@@ -3,6 +3,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics
 from rest_framework import status
@@ -189,9 +190,22 @@ class _DocumentFileResponseMixin:
         return response
 
 
+DOCUMENT_FILE_SCHEMA_RESPONSES = {
+    (200, "application/pdf"): OpenApiTypes.BINARY,
+    (200, "image/jpeg"): OpenApiTypes.BINARY,
+    (200, "image/png"): OpenApiTypes.BINARY,
+    (200, "image/webp"): OpenApiTypes.BINARY,
+    401: ErrorDetailResponseSerializer,
+    403: ErrorDetailResponseSerializer,
+    404: ErrorDetailResponseSerializer,
+    415: OpenApiResponse(description="Format de fichier non pris en charge."),
+}
+
+
 class ClientDocumentFileView(_DocumentFileResponseMixin, APIView):
     permission_classes = [IsAuthenticated, IsClient]
 
+    @extend_schema(tags=["Documents"], responses=DOCUMENT_FILE_SCHEMA_RESPONSES)
     def get(self, request, pk):
         document = get_object_or_404(
             ClientDocument.objects.filter(client__user=request.user),
@@ -203,6 +217,7 @@ class ClientDocumentFileView(_DocumentFileResponseMixin, APIView):
 class ManagementClientDocumentFileView(_DocumentFileResponseMixin, APIView):
     permission_classes = [IsAuthenticated, IsManagerOrAdministrator]
 
+    @extend_schema(tags=["Documents"], responses=DOCUMENT_FILE_SCHEMA_RESPONSES)
     def get(self, request, pk):
         document = get_object_or_404(ClientDocument.objects.all(), pk=pk)
         return self._file_response(document)

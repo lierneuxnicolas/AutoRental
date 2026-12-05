@@ -18,18 +18,19 @@ from accounts.services.profile_status import recalculate_profile_status
 ErrorDetailResponseSerializer = OpenApiResponse(description="Erreur de validation ou d'autorisation.")
 
 
+def _get_client_profile(user):
+    profile = getattr(user, "client_profile", None)
+    if profile is not None:
+        return profile
+    profile, _ = ClientProfile.objects.get_or_create(
+        user=user,
+        defaults={"profile_status": ClientProfile.ProfileStatus.INCOMPLET},
+    )
+    return profile
+
+
 class ClientProfileMeView(APIView):
     permission_classes = [IsAuthenticated, IsClient]
-
-    def _get_client_profile(self, user):
-        profile = getattr(user, "client_profile", None)
-        if profile is not None:
-            return profile
-        profile, _ = ClientProfile.objects.get_or_create(
-            user=user,
-            defaults={"profile_status": ClientProfile.ProfileStatus.INCOMPLET},
-        )
-        return profile
 
     @extend_schema(
         tags=["Profile"],
@@ -40,7 +41,7 @@ class ClientProfileMeView(APIView):
         },
     )
     def get(self, request):
-        profile = self._get_client_profile(request.user)
+        profile = _get_client_profile(request.user)
         recalculate_profile_status(profile)
         serializer = ClientProfileMeSerializer(profile)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -60,7 +61,7 @@ class ClientProfileMeView(APIView):
         user = User.objects.select_for_update().get(pk=request.user.pk)
         if user.account_closed_at:
             raise PermissionDenied("Ce compte est clôturé.")
-        profile = self._get_client_profile(user)
+        profile = _get_client_profile(user)
         serializer = ClientProfileMeSerializer(profile, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
@@ -69,16 +70,6 @@ class ClientProfileMeView(APIView):
 
 class ClientProfileProgressView(APIView):
     permission_classes = [IsAuthenticated, IsClient]
-
-    def _get_client_profile(self, user):
-        profile = getattr(user, "client_profile", None)
-        if profile is not None:
-            return profile
-        profile, _ = ClientProfile.objects.get_or_create(
-            user=user,
-            defaults={"profile_status": ClientProfile.ProfileStatus.INCOMPLET},
-        )
-        return profile
 
     @extend_schema(
         tags=["Profile"],
@@ -89,7 +80,7 @@ class ClientProfileProgressView(APIView):
         },
     )
     def get(self, request):
-        profile = self._get_client_profile(request.user)
+        profile = _get_client_profile(request.user)
         progress = calculate_profile_progress(profile)
         serializer = ClientProfileProgressSerializer(progress)
         return Response(serializer.data, status=status.HTTP_200_OK)

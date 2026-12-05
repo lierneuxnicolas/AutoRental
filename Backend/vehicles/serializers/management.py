@@ -3,6 +3,7 @@ from datetime import date
 
 from django.db import transaction
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from inspections.models import Damage, Inspection, InspectionPhoto
@@ -30,6 +31,7 @@ class VehicleManagementListSerializer(serializers.Serializer):
 	parking_space_number = serializers.CharField(source="parking_space.number", read_only=True)
 	main_photo = serializers.SerializerMethodField()
 
+	@extend_schema_field(VehiclePhotoPublicSerializer(allow_null=True))
 	def get_main_photo(self, obj):
 		photos = list(obj.photos.all())
 		primary = next((photo for photo in photos if photo.is_primary), None)

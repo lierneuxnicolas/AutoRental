@@ -80,6 +80,35 @@ def create_notification(
     )
 
 
+def create_notification_once(
+    *,
+    user: object,
+    notification_type: str,
+    title: str,
+    message: str,
+    related_object_type: str,
+    related_object_id: int,
+) -> Notification | None:
+    """Create a notification if the user has no matching message for this event."""
+    existing = user.notifications.filter(
+        notification_type=notification_type,
+        message=message,
+        related_object_type=related_object_type,
+        related_object_id=related_object_id,
+    ).exists()
+    if existing:
+        return None
+
+    return create_notification(
+        user=user,
+        notification_type=notification_type,
+        title=title,
+        message=message,
+        related_object_type=related_object_type,
+        related_object_id=related_object_id,
+    )
+
+
 def create_notifications(
     *,
     users,

@@ -219,7 +219,7 @@ class InspectionDamageReadSerializer(serializers.ModelSerializer):
 			"updated_at",
 		]
 
-	def get_photo_ids(self, obj):
+	def get_photo_ids(self, obj) -> list[int]:
 		return list(obj.evidence_photos.values_list("id", flat=True))
 
 

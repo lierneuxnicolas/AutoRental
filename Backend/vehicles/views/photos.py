@@ -1,31 +1,34 @@
+from accounts.permissions import IsManagerOrAdministrator
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
-from rest_framework import generics, status
+from rest_framework import status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.permissions import IsManagerOrAdministrator
 from vehicles.models import Vehicle, VehiclePhoto
-from vehicles.serializers.photos import VehiclePhotoCreateSerializer, VehiclePhotoReadSerializer
-
+from vehicles.serializers.photos import (
+	VehiclePhotoCreateSerializer,
+	VehiclePhotoReadSerializer,
+)
 
 ErrorDetailResponseSerializer = OpenApiResponse(
 	description="Erreur de validation ou ressource introuvable."
 )
 
 
+def _get_vehicle(pk):
+	return get_object_or_404(
+		Vehicle.objects.select_related("brand", "category", "parking_space", "parking_space__parking"),
+		id=pk,
+	)
+
+
 class VehiclePhotoCreateView(APIView):
 	permission_classes = [IsAuthenticated, IsManagerOrAdministrator]
 	parser_classes = [MultiPartParser, FormParser]
-
-	def get_vehicle(self, pk):
-		return get_object_or_404(
-			Vehicle.objects.select_related("brand", "category", "parking_space", "parking_space__parking"),
-			id=pk,
-		)
 
 	@extend_schema(
 		tags=["Vehicle Management"],
@@ -39,7 +42,7 @@ class VehiclePhotoCreateView(APIView):
 		},
 	)
 	def post(self, request, pk):
-		vehicle = self.get_vehicle(pk)
+		vehicle = _get_vehicle(pk)
 		serializer = VehiclePhotoCreateSerializer(data=request.data, context={"vehicle": vehicle})
 		serializer.is_valid(raise_exception=True)
 		photo = serializer.save()
@@ -49,12 +52,6 @@ class VehiclePhotoCreateView(APIView):
 
 class VehiclePhotoDeleteView(APIView):
 	permission_classes = [IsAuthenticated, IsManagerOrAdministrator]
-
-	def get_vehicle(self, pk):
-		return get_object_or_404(
-			Vehicle.objects.select_related("brand", "category", "parking_space", "parking_space__parking"),
-			id=pk,
-		)
 
 	@extend_schema(
 		tags=["Vehicle Management"],
@@ -66,7 +63,7 @@ class VehiclePhotoDeleteView(APIView):
 		},
 	)
 	def delete(self, request, pk, photo_id):
-		vehicle = self.get_vehicle(pk)
+		vehicle = _get_vehicle(pk)
 		photo = get_object_or_404(VehiclePhoto.objects.select_related("vehicle"), id=photo_id, vehicle=vehicle)
 
 		with transaction.atomic():

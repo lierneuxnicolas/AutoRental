@@ -1,28 +1,35 @@
-from io import BytesIO, StringIO
 import os
-import unittest
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
+from io import BytesIO, StringIO
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
-from PIL import Image
+from accounts.models import ClientProfile, Role
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
-from django.db import IntegrityError
 from django.db.models import Q
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from inspections.models import Damage, Inspection, InspectionPhoto
+from interventions.models import Intervention
+from notifications.models import Notification
+from PIL import Image
+from reservations.models import Reservation
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from accounts.models import ClientProfile, Role
-from inspections.models import Damage, Inspection, InspectionPhoto
-from vehicles.models import Brand, Parking, ParkingSpace, Vehicle, VehicleCategory, VehicleEquipment, VehiclePhoto
-from interventions.models import Intervention
-from notifications.models import Notification
+from vehicles.models import (
+	Brand,
+	Parking,
+	ParkingSpace,
+	Vehicle,
+	VehicleCategory,
+	VehicleEquipment,
+	VehiclePhoto,
+)
 from vehicles.services import (
 	AvailabilityValidationError,
 	calculate_duration_hours,
@@ -31,7 +38,6 @@ from vehicles.services import (
 	is_vehicle_available,
 	validate_availability_period,
 )
-from reservations.models import Reservation
 
 
 def _create_test_image_file(name="vehicle.jpg", image_format="JPEG", content_type="image/jpeg"):
@@ -1126,7 +1132,7 @@ class AvailabilityOverlapAndStatusTests(VehicleTestDataMixin, TestCase):
 		self.assertFalse(self._is_available(reservations))
 
 	def test_overlap_at_end_blocks_vehicle(self):
-		start, end = self._period()
+		_, end = self._period()
 		reservations = [
 			self._reservation(
 				start=end - timedelta(minutes=30),
@@ -1297,21 +1303,21 @@ class VehicleAvailableEndpointTests(VehicleTestDataMixin, TestCase):
 	@classmethod
 	def setUpTestData(cls):
 		super().setUpTestData()
-		cls.category_min_4h = VehicleCategory.objects.create(
-			name="SUV Min 4h",
-			description="Categorie avec minimum 4h",
+		cls.category_min_48h = VehicleCategory.objects.create(
+			name="SUV Min 48h",
+			description="Categorie avec minimum 48h",
 			daily_rate="79.99",
 			hourly_rate="14.99",
 			minimum_deposit="400.00",
-			minimum_rental_hours=4,
+			minimum_rental_hours=48,
 			is_active=True,
 		)
 		cls.space_a4 = ParkingSpace.objects.create(parking=cls.parking_active, number="A4", is_active=True)
 		cls.space_a5 = ParkingSpace.objects.create(parking=cls.parking_active, number="A5", is_active=True)
 		cls.space_a6 = ParkingSpace.objects.create(parking=cls.parking_active, number="A6", is_active=True)
-		cls.vehicle_min_4h = Vehicle.objects.create(
+		cls.vehicle_min_48h = Vehicle.objects.create(
 			brand=cls.brand_active,
-			category=cls.category_min_4h,
+			category=cls.category_min_48h,
 			parking_space=cls.space_a4,
 			registration_number="DD-444-DD",
 			model_name="RAV4",
@@ -1323,7 +1329,7 @@ class VehicleAvailableEndpointTests(VehicleTestDataMixin, TestCase):
 			doors=5,
 			mileage=5000,
 			status=Vehicle.Status.DISPONIBLE,
-			description="Vehicule min 4h",
+			description="Vehicule min 48h",
 			is_active=True,
 		)
 		cls.vehicle_inactive_category = Vehicle.objects.create(
@@ -1364,12 +1370,12 @@ class VehicleAvailableEndpointTests(VehicleTestDataMixin, TestCase):
 	def setUp(self):
 		self.client_api = APIClient()
 
-	def _full_hour(self, dt):
-		return dt.replace(minute=0, second=0, microsecond=0)
+	def _tomorrow_at_ten(self):
+		return timezone.make_aware(datetime.combine(timezone.localdate() + timedelta(days=1), time(10)))
 
 	def _availability_params(self, *, start=None, end=None):
-		start_dt = start or self._full_hour(timezone.now() + timedelta(days=1, hours=1))
-		end_dt = end or (start_dt + timedelta(hours=3))
+		start_dt = start or self._tomorrow_at_ten()
+		end_dt = end or (start_dt + timedelta(days=1))
 		return {
 			"start": start_dt.isoformat(),
 			"end": end_dt.isoformat(),
@@ -1399,34 +1405,28 @@ class VehicleAvailableEndpointTests(VehicleTestDataMixin, TestCase):
 	@patch("vehicles.views.public.get_available_vehicles")
 	def test_available_endpoint_returns_only_expected_public_vehicles(self, mocked_get_available_vehicles):
 		mocked_get_available_vehicles.side_effect = self._fake_get_available_vehicles
-		start_dt = self._full_hour(timezone.now() + timedelta(days=1))
-		end_dt = start_dt + timedelta(hours=5)  # > 4h to satisfy vehicle_min_4h
-
-		response = self.client_api.get("/api/v1/vehicles/available/", self._availability_params(start=start_dt, end=end_dt))
+		response = self.client_api.get("/api/v1/vehicles/available/", self._availability_params())
 		self.assertEqual(response.status_code, status.HTTP_200_OK)
 
 		returned_ids = {item["id"] for item in response.data["results"]}
 		self.assertIn(self.vehicle_active.id, returned_ids)
-		self.assertIn(self.vehicle_min_4h.id, returned_ids)
+		self.assertIn(self.vehicle_min_48h.id, returned_ids)
 		self.assertNotIn(self.vehicle_inactive.id, returned_ids)
 		self.assertNotIn(self.vehicle_inactive_category.id, returned_ids)
 		self.assertNotIn(self.vehicle_reserved.id, returned_ids)
 
 	@patch("vehicles.views.public.get_available_vehicles")
-	def test_available_endpoint_filters_by_category_minimum_rental_hours(self, mocked_get_available_vehicles):
+	def test_available_endpoint_uses_daily_minimum_instead_of_legacy_category_hours(self, mocked_get_available_vehicles):
 		mocked_get_available_vehicles.side_effect = self._fake_get_available_vehicles
-		start_dt = self._full_hour(timezone.now() + timedelta(days=1))
-		end_dt = start_dt + timedelta(hours=2)
-
 		response = self.client_api.get(
 			"/api/v1/vehicles/available/",
-			self._availability_params(start=start_dt, end=end_dt),
+			self._availability_params(),
 		)
 		self.assertEqual(response.status_code, status.HTTP_200_OK)
 
 		returned_ids = {item["id"] for item in response.data["results"]}
 		self.assertIn(self.vehicle_active.id, returned_ids)
-		self.assertNotIn(self.vehicle_min_4h.id, returned_ids)
+		self.assertIn(self.vehicle_min_48h.id, returned_ids)
 
 	@patch("vehicles.views.public.get_available_vehicles")
 	def test_available_endpoint_returns_400_for_missing_start(self, mocked_get_available_vehicles):
@@ -1491,9 +1491,9 @@ class VehicleAvailableEndpointTests(VehicleTestDataMixin, TestCase):
 		mocked_get_available_vehicles.assert_not_called()
 
 	@patch("vehicles.views.public.get_available_vehicles")
-	def test_available_endpoint_returns_400_for_too_short_duration(self, mocked_get_available_vehicles):
-		start_dt = timezone.now() + timedelta(days=1)
-		end_dt = start_dt + timedelta(minutes=30)
+	def test_available_endpoint_returns_400_for_invalid_return_hour(self, mocked_get_available_vehicles):
+		start_dt = self._tomorrow_at_ten()
+		end_dt = start_dt + timedelta(days=1, minutes=30)
 
 		response = self.client_api.get(
 			"/api/v1/vehicles/available/",
@@ -1519,7 +1519,7 @@ class VehicleAvailableEndpointTests(VehicleTestDataMixin, TestCase):
 	def test_available_endpoint_uses_service_once_and_avoids_n_plus_one(self, mocked_get_available_vehicles):
 		mocked_get_available_vehicles.side_effect = self._fake_get_available_vehicles
 
-		with self.assertNumQueries(5):  # min_rental_hours, COUNT, SELECT vehicles, prefetch photos, prefetch equipment
+		with self.assertNumQueries(4):  # COUNT, SELECT vehicles, prefetch photos, prefetch equipment
 			response = self.client_api.get("/api/v1/vehicles/available/", self._availability_params())
 
 		self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -1564,14 +1564,14 @@ class AvailabilityIntegrationDeferredTests(VehicleTestDataMixin, TestCase):
 		queryset = get_available_vehicles(start=start, end=end)
 		return set(queryset.values_list("id", flat=True))
 
-	def test_reserved_vehicle_is_available_when_requested_period_does_not_conflict(self):
+	def test_available_vehicle_is_bookable_when_requested_period_does_not_conflict(self):
 		start, end = self._period()
-		reserved_vehicle = Vehicle.objects.create(
+		vehicle = Vehicle.objects.create(
 			brand=self.brand_active,
 			category=self.category_active,
 			parking_space=ParkingSpace.objects.create(parking=self.parking_active, number="A7", is_active=True),
 			registration_number="GG-777-GG",
-			model_name="Reserved Future",
+			model_name="Available Future",
 			year=2024,
 			color="Blue",
 			energy_type="Hybrid",
@@ -1579,14 +1579,14 @@ class AvailabilityIntegrationDeferredTests(VehicleTestDataMixin, TestCase):
 			seats=5,
 			doors=5,
 			mileage=8000,
-			status=Vehicle.Status.RESERVE,
+			status=Vehicle.Status.DISPONIBLE,
 			description="Vehicule reserve hors conflit",
 			is_active=True,
 		)
 
 		Reservation.objects.create(
 			client=self.client_profile,
-			vehicle=reserved_vehicle,
+			vehicle=vehicle,
 			start_at=start - timedelta(days=2),
 			end_at=start - timedelta(days=1),
 			status=Reservation.Status.CONFIRMEE,
@@ -1595,17 +1595,17 @@ class AvailabilityIntegrationDeferredTests(VehicleTestDataMixin, TestCase):
 			confirmed_at=start - timedelta(days=2),
 		)
 
-		self.assertTrue(is_vehicle_available(vehicle=reserved_vehicle, start=start, end=end))
-		self.assertIn(reserved_vehicle.id, self._available_vehicle_ids_with_real_reservations(start, end))
+		self.assertTrue(is_vehicle_available(vehicle=vehicle, start=start, end=end))
+		self.assertIn(vehicle.id, self._available_vehicle_ids_with_real_reservations(start, end))
 
-	def test_reserved_vehicle_is_unavailable_when_requested_period_conflicts(self):
+	def test_available_vehicle_is_not_bookable_when_requested_period_conflicts(self):
 		start, end = self._period()
-		reserved_vehicle = Vehicle.objects.create(
+		vehicle = Vehicle.objects.create(
 			brand=self.brand_active,
 			category=self.category_active,
 			parking_space=ParkingSpace.objects.create(parking=self.parking_active, number="A8", is_active=True),
 			registration_number="HH-888-HH",
-			model_name="Reserved Conflict",
+			model_name="Available Conflict",
 			year=2024,
 			color="Red",
 			energy_type="Diesel",
@@ -1613,14 +1613,14 @@ class AvailabilityIntegrationDeferredTests(VehicleTestDataMixin, TestCase):
 			seats=5,
 			doors=5,
 			mileage=9000,
-			status=Vehicle.Status.RESERVE,
+			status=Vehicle.Status.DISPONIBLE,
 			description="Vehicule reserve en conflit",
 			is_active=True,
 		)
 
 		Reservation.objects.create(
 			client=self.client_profile,
-			vehicle=reserved_vehicle,
+			vehicle=vehicle,
 			start_at=start + timedelta(minutes=10),
 			end_at=end - timedelta(minutes=10),
 			status=Reservation.Status.CONFIRMEE,
@@ -1629,8 +1629,8 @@ class AvailabilityIntegrationDeferredTests(VehicleTestDataMixin, TestCase):
 			confirmed_at=start + timedelta(minutes=10),
 		)
 
-		self.assertFalse(is_vehicle_available(vehicle=reserved_vehicle, start=start, end=end))
-		self.assertNotIn(reserved_vehicle.id, self._available_vehicle_ids_with_real_reservations(start, end))
+		self.assertFalse(is_vehicle_available(vehicle=vehicle, start=start, end=end))
+		self.assertNotIn(vehicle.id, self._available_vehicle_ids_with_real_reservations(start, end))
 
 	def test_real_reservation_model_integration(self):
 		start, end = self._period()

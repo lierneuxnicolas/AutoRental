@@ -226,6 +226,7 @@ class LogoutView(APIView):
 
     @extend_schema(
         tags=["Authentication"],
+        auth=[{"jwtAuth": []}],
         request=LogoutSerializer,
         responses={
             205: MessageResponseSerializer,

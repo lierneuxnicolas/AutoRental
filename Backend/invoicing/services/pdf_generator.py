@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from io import BytesIO
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -9,18 +9,27 @@ from xml.sax.saxutils import escape
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
+from payments.models import Deposit, Payment
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-
-from invoicing.models import Invoice, InvoiceLine
-from payments.models import Deposit, Payment
-from reservations.services.pricing import INSURANCE_DAILY_RATES, calculate_price_simulation
+from reportlab.platypus import (
+	HRFlowable,
+	Paragraph,
+	SimpleDocTemplate,
+	Spacer,
+	Table,
+	TableStyle,
+)
+from reservations.services.pricing import (
+	INSURANCE_DAILY_RATES,
+	calculate_price_simulation,
+)
 from vehicles.services.availability import AvailabilityValidationError
 
+from invoicing.models import Invoice, InvoiceLine
 
 LOGO_PATH = Path(__file__).resolve().parents[3] / "Frontend" / "src" / "assets" / "logo-getacar.svg"
 EUR_SYMBOL = "€"
@@ -148,9 +157,9 @@ def _fallback_pricing_breakdown(*, invoice: Invoice) -> dict[str, Decimal]:
 	reservation = invoice.reservation
 	category = reservation.vehicle.category
 	duration = reservation.end_at - reservation.start_at
-	total_hours = Decimal(duration.total_seconds()) / Decimal("3600")
+	total_hours = Decimal(duration.total_seconds()) / Decimal(3600)
 	billed_hours = int(total_hours.to_integral_value(rounding=ROUND_CEILING))
-	billed_days = int((total_hours / Decimal("24")).to_integral_value(rounding=ROUND_CEILING))
+	billed_days = int((total_hours / Decimal(24)).to_integral_value(rounding=ROUND_CEILING))
 
 	hourly_rate = getattr(category, "hourly_rate", None)
 	daily_rate = getattr(category, "daily_rate", None)
@@ -293,7 +302,6 @@ def build_invoice_financial_details(invoice: Invoice) -> dict[str, object]:
 		if is_final_snapshot else _build_pricing_breakdown(invoice=invoice)
 	)
 	other_fees = _build_other_fees(invoice)
-	other_fees_total = sum((fee["amount"] for fee in other_fees), Decimal("0.00"))
 	# Resume financier depuis les champs factures (source de verite) : les anciennes
 	# factures (tax_amount=0) conservent exactement leur presentation historique.
 	subtotal_htva = _quantize_amount(invoice.subtotal)

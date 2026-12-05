@@ -1,3 +1,4 @@
+from .admin_users import AdminUserListView, AdminUserStatusUpdateView
 from .auth import (
 	LoginView,
 	LogoutView,
@@ -8,8 +9,6 @@ from .auth import (
 	TokenRefreshView,
 	VerifyEmailView,
 )
-from .admin_users import AdminUserListView, AdminUserStatusUpdateView
-from .manager_users import ManagerUserDetailView, ManagerUserListView, ManagerUserStatusUpdateView
 from .documents import (
 	ClientDocumentDetailView,
 	ClientDocumentFileView,
@@ -20,30 +19,35 @@ from .documents import (
 	ManagementClientDocumentRejectView,
 	ManagementClientDocumentValidateView,
 )
+from .manager_users import (
+	ManagerUserDetailView,
+	ManagerUserListView,
+	ManagerUserStatusUpdateView,
+)
 from .profile import ClientProfileMeView, ClientProfileProgressView
 
 __all__ = [
-	"RegisterView",
-	"MeView",
-	"VerifyEmailView",
-	"LoginView",
-	"TokenRefreshView",
-	"LogoutView",
-	"PasswordResetRequestView",
-	"PasswordResetConfirmView",
 	"AdminUserListView",
 	"AdminUserStatusUpdateView",
-	"ManagerUserListView",
-	"ManagerUserDetailView",
-	"ManagerUserStatusUpdateView",
-	"ClientDocumentListCreateView",
 	"ClientDocumentDetailView",
 	"ClientDocumentFileView",
-	"ManagementClientDocumentListView",
-	"ManagementClientDocumentDetailView",
-	"ManagementClientDocumentFileView",
-	"ManagementClientDocumentValidateView",
-	"ManagementClientDocumentRejectView",
+	"ClientDocumentListCreateView",
 	"ClientProfileMeView",
 	"ClientProfileProgressView",
+	"LoginView",
+	"LogoutView",
+	"ManagementClientDocumentDetailView",
+	"ManagementClientDocumentFileView",
+	"ManagementClientDocumentListView",
+	"ManagementClientDocumentRejectView",
+	"ManagementClientDocumentValidateView",
+	"ManagerUserDetailView",
+	"ManagerUserListView",
+	"ManagerUserStatusUpdateView",
+	"MeView",
+	"PasswordResetConfirmView",
+	"PasswordResetRequestView",
+	"RegisterView",
+	"TokenRefreshView",
+	"VerifyEmailView",
 ]

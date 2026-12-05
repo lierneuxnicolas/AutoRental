@@ -83,8 +83,7 @@ def create_database_backup(*, backup_root: Path | None = None) -> BackupRecord:
     try:
         result = subprocess.run(
             command,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             text=True,
             check=False,
             env=env,

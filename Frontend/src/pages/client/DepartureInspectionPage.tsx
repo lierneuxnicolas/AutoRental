@@ -321,9 +321,9 @@ export function ReservationInspectionWorkflowPage({ mode = 'departure', stepView
     enabled: typeof vehicleId === 'number' && vehicleId > 0,
   })
 
-  const [inspection, setInspection] = useState<Inspection | null>(null)
+  const [inspection, setInspection] = useState<Inspection | null>(reservationInspection)
   const [backendMissingFields, setBackendMissingFields] = useState<string[]>([])
-  const [photoState, setPhotoState] = useState<Record<string, PhotoSlotState>>(buildInitialPhotoState)
+  const [photoState, setPhotoState] = useState<Record<string, PhotoSlotState>>(() => buildPhotoStateFromInspection(reservationInspection))
 
   const [mileageInput] = useState('')
   const [energyLevelInput] = useState('')
@@ -340,21 +340,22 @@ export function ReservationInspectionWorkflowPage({ mode = 'departure', stepView
   const [hasCriticalIssue, setHasCriticalIssue] = useState<boolean | null>(null)
   const [criticalIssueDescription, setCriticalIssueDescription] = useState('')
   const [isReturnConfirmationSubmitting, setIsReturnConfirmationSubmitting] = useState(false)
+  const [uploadingSlotKeys, setUploadingSlotKeys] = useState<ReadonlySet<string>>(() => new Set())
   const uploadingSlotKeysRef = useRef<Set<string>>(new Set())
   const activeUploadsCountRef = useRef(0)
   const pendingUploadResolversRef = useRef<Array<() => void>>([])
   const autoInitAttemptRef = useRef<{ reservationId: number | null, attempted: boolean }>({ reservationId: null, attempted: false })
 
-  useEffect(() => {
-    if (!reservationInspection) {
-      return
+  const [previousReservationInspection, setPreviousReservationInspection] = useState(reservationInspection)
+  if (reservationInspection !== previousReservationInspection) {
+    setPreviousReservationInspection(reservationInspection)
+    if (reservationInspection) {
+      setInspection(reservationInspection)
+      setPhotoState(buildPhotoStateFromInspection(reservationInspection))
+      setGlobalError(null)
+      setBackendMissingFields([])
     }
-
-    setInspection(reservationInspection)
-    setPhotoState(buildPhotoStateFromInspection(reservationInspection))
-    setGlobalError(null)
-    setBackendMissingFields([])
-  }, [reservationInspection])
+  }
 
   useEffect(() => {
     return () => {
@@ -435,6 +436,7 @@ export function ReservationInspectionWorkflowPage({ mode = 'departure', stepView
     }
 
     uploadingSlotKeysRef.current.add(slotConfig.key)
+    setUploadingSlotKeys(new Set(uploadingSlotKeysRef.current))
 
     const waitForAvailableUploadSlot = async (): Promise<() => void> => new Promise((resolve) => {
       const tryAcquire = () => {
@@ -514,6 +516,7 @@ export function ReservationInspectionWorkflowPage({ mode = 'departure', stepView
         releaseUploadSlot()
       }
       uploadingSlotKeysRef.current.delete(slotConfig.key)
+      setUploadingSlotKeys(new Set(uploadingSlotKeysRef.current))
     }
   }
 
@@ -687,7 +690,6 @@ export function ReservationInspectionWorkflowPage({ mode = 'departure', stepView
   const canContinueRequiredFieldsStep = Boolean(inspection)
     && localMissingFields.length === 0
     && (!isReturnMode || isReturnPhotosPersisted)
-  const isSlotUploading = (slotKey: string) => uploadingSlotKeysRef.current.has(slotKey)
   const shouldShowExteriorStep = isReturnMode || !isDepartureInteriorStep
   const shouldShowInteriorStep = isReturnMode ? isExteriorStepCompleted : isDepartureInteriorStep
   const firstStepLabel = isReturnMode ? 'Restitution' : 'Deverrouillage'
@@ -1038,7 +1040,7 @@ export function ReservationInspectionWorkflowPage({ mode = 'departure', stepView
                     label={clientDisplay(t, slotConfig.label)}
                     previewUrl={slot.previewUrl}
                     uploadedUrl={slot.uploadedPhoto?.file ?? null}
-                    isUploading={isSlotUploading(slotConfig.key)}
+                    isUploading={uploadingSlotKeys.has(slotConfig.key)}
                     errorMessage={slot.errorMessage}
                     onFileChange={(file) => {
                       if (!file) {
@@ -1101,7 +1103,7 @@ export function ReservationInspectionWorkflowPage({ mode = 'departure', stepView
                       label={clientDisplay(t, slotConfig.label)}
                       previewUrl={slot.previewUrl}
                       uploadedUrl={slot.uploadedPhoto?.file ?? null}
-                      isUploading={isSlotUploading(slotConfig.key)}
+                      isUploading={uploadingSlotKeys.has(slotConfig.key)}
                       errorMessage={slot.errorMessage}
                       onFileChange={(file) => {
                         if (!file) {

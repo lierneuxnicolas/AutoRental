@@ -1,28 +1,38 @@
-from datetime import datetime, timedelta
-from decimal import Decimal
 import json
 import os
 import tempfile
+from datetime import datetime, timedelta
+from decimal import Decimal
+from unittest.mock import patch
 
+from accounts.models import ClientProfile, Role
+from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth import get_user_model
-from django.conf import settings
 from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
-from django.db import IntegrityError
 from django.test import RequestFactory, TestCase
-from unittest.mock import patch
 from django.urls import reverse
 from django.utils import timezone
+from inspections.models import Inspection
+from notifications.models import Notification
+from reservations.models import Reservation
 from rest_framework import status
 from rest_framework.test import APIClient
+from vehicles.models import Brand, Parking, ParkingSpace, Vehicle, VehicleCategory
+from vehicles.services import is_vehicle_available
 
-from accounts.models import ClientProfile, Role
-from inspections.models import Inspection
 from interventions.admin import LockingLogAdmin
-from interventions.models import Intervention, InterventionWorkPeriod, LockingLog, TechnicalInspection, TechnicalPhoto, VehicleAccess
+from interventions.models import (
+	Intervention,
+	InterventionWorkPeriod,
+	LockingLog,
+	TechnicalInspection,
+	TechnicalPhoto,
+	VehicleAccess,
+)
 from interventions.services import assign_intervention
 from interventions.services.assignment import InterventionAssignmentError
 from interventions.services.vehicle_access import (
@@ -34,10 +44,6 @@ from interventions.services.vehicle_access import (
 	lock_vehicle,
 	unlock_vehicle,
 )
-from notifications.models import Notification
-from reservations.models import Reservation
-from vehicles.models import Brand, Parking, ParkingSpace, Vehicle, VehicleCategory
-from vehicles.services import is_vehicle_available
 
 
 class VehicleAccessTestDataMixin:

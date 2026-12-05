@@ -1,14 +1,11 @@
+import logging
+
+from accounts.models import ClientProfile
+from accounts.permissions import IsClient, IsReservationOwner
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
-from rest_framework import generics, status
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.response import Response
-from rest_framework import serializers
-
-from accounts.models import ClientProfile
-from accounts.permissions import IsClient, IsReservationOwner
 from interventions.services.vehicle_access import (
     VehicleAccessError,
     lock_and_revoke_after_return,
@@ -22,27 +19,37 @@ from payments.services import (
     create_or_reuse_payment_intent,
     sync_reservation_payment_from_stripe,
 )
+from rest_framework import generics, serializers, status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from vehicles.models import Vehicle
+
 from reservations.models import Reservation
 from reservations.serializers.reservation import (
+    ReservationCancellationPreviewSerializer,
     ReservationCancelRequestSerializer,
     ReservationCancelResponseSerializer,
-    ReservationCancellationPreviewSerializer,
+    ReservationClientDetailSerializer,
     ReservationCreateRequestSerializer,
     ReservationCreateResponseSerializer,
     ReservationDepositRequestSerializer,
     ReservationDepositResponseSerializer,
-    ReservationClientDetailSerializer,
     ReservationListDetailSerializer,
     ReservationPaymentIntentRequestSerializer,
     ReservationPaymentIntentResponseSerializer,
 )
 from reservations.services import ReservationCreationError, create_draft_reservation
-from reservations.services.cancellation import CancellationError, build_cancellation_preview, cancel_reservation
+from reservations.services.cancellation import (
+    CancellationError,
+    build_cancellation_preview,
+    cancel_reservation,
+)
 from reservations.services.expiration import (
     expire_missed_reservations,
     expire_stale_draft_reservations,
 )
-from vehicles.models import Vehicle
+
+logger = logging.getLogger(__name__)
 
 
 ErrorDetailResponseSerializer = OpenApiResponse(description="Erreur de validation ou d'autorisation.")
@@ -310,7 +317,7 @@ class ReservationClientDetailView(generics.RetrieveAPIView):
             try:
                 instance = sync_reservation_payment_from_stripe(instance)
             except Exception:
-                pass
+                logger.warning("Unable to reconcile the reservation payment status.")
         serializer = self.get_serializer(instance)
         return Response(serializer.data)
 
@@ -454,6 +461,7 @@ class ReservationClientCriticalAnomalyCancelView(generics.GenericAPIView):
         return reservation
 
     @extend_schema(
+        request=None,
         tags=["Reservations"],
         description=(
             "Annule une réservation CONFIRMEE bloquée par une anomalie GRAVE signalée au check-in. "

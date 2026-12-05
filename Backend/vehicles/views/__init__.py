@@ -1,3 +1,9 @@
+from .management import (
+	VehicleManagementCreateView,
+	VehicleManagementStatusUpdateView,
+	VehicleManagementUpdateView,
+)
+from .photos import VehiclePhotoCreateView, VehiclePhotoDeleteView
 from .public import (
 	BrandPublicListView,
 	ParkingPublicListView,
@@ -5,30 +11,24 @@ from .public import (
 	VehicleAvailablePublicListView,
 	VehicleCategoryPublicListView,
 	VehicleEquipmentCatalogPublicListView,
+	VehiclePopularPublicListView,
 	VehiclePublicDetailView,
 	VehiclePublicListView,
-	VehiclePopularPublicListView,
 )
-from .management import (
-	VehicleManagementCreateView,
-	VehicleManagementStatusUpdateView,
-	VehicleManagementUpdateView,
-)
-from .photos import VehiclePhotoCreateView, VehiclePhotoDeleteView
 
 __all__ = [
-	"VehiclePublicListView",
-	"VehiclePopularPublicListView",
-	"VehicleAvailablePublicListView",
-	"VehiclePublicDetailView",
-	"VehicleCategoryPublicListView",
-	"ParkingPublicListView",
 	"BrandPublicListView",
+	"ParkingPublicListView",
 	"ParkingSpacePublicListView",
+	"VehicleAvailablePublicListView",
+	"VehicleCategoryPublicListView",
 	"VehicleEquipmentCatalogPublicListView",
 	"VehicleManagementCreateView",
-	"VehicleManagementUpdateView",
 	"VehicleManagementStatusUpdateView",
+	"VehicleManagementUpdateView",
 	"VehiclePhotoCreateView",
 	"VehiclePhotoDeleteView",
+	"VehiclePopularPublicListView",
+	"VehiclePublicDetailView",
+	"VehiclePublicListView",
 ]

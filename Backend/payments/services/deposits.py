@@ -2,25 +2,29 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime, timezone as dt_timezone
+from datetime import datetime
+from datetime import timezone as dt_timezone
 from decimal import Decimal
 from typing import Any
 
 import stripe
-from django.db.models import Q
-from django.conf import settings
-from django.db import transaction
-from django.utils import timezone
-
 from accounts.models import ClientProfile
-from accounts.services import check_vehicle_compatibility_for_client, validate_client_for_reservation
+from accounts.services import (
+    check_vehicle_compatibility_for_client,
+    validate_client_for_reservation,
+)
 from common.models import SystemLog
 from common.services import create_system_log
+from django.conf import settings
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
 from notifications.services import create_notification
-from payments.models import Deposit
 from reservations.models import Reservation, ReservationAdditionalCharge
 from reservations.services.pricing import PricingError, calculate_price_simulation
 from vehicles.services import is_vehicle_available
+
+from payments.models import Deposit
 
 logger = logging.getLogger(__name__)
 
@@ -208,7 +212,7 @@ def _get_or_create_deposit(*, reservation: Reservation, mode: str, amount: Decim
 
 
 def _to_minor_units(amount: Decimal) -> int:
-    return int((amount * Decimal("100")).quantize(Decimal("1")))
+    return int((amount * Decimal(100)).quantize(Decimal(1)))
 
 
 def _build_idempotency_key(*, deposit: Deposit) -> str:
@@ -533,7 +537,7 @@ def _capture_stripe_deposit(*, deposit: Deposit, amount_to_capture: Decimal, req
             http_status=502,
         )
 
-    return (Decimal(capture_minor) / Decimal("100")).quantize(Decimal("0.01"))
+    return (Decimal(capture_minor) / Decimal(100)).quantize(Decimal("0.01"))
 
 
 def settle_reservation_deposit(*, reservation: Reservation, requested_by, check_confirmation=None) -> DepositSettlementResult:
@@ -816,7 +820,9 @@ def authorize_deposit(
         )
         draft_expired = False
         if reservation_locked.status == Reservation.Status.BROUILLON:
-            from reservations.services.expiration import expire_draft_reservation_if_stale
+            from reservations.services.expiration import (
+                expire_draft_reservation_if_stale,
+            )
 
             draft_expired = expire_draft_reservation_if_stale(reservation=reservation_locked, reference_time=timezone.now())
 

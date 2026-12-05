@@ -6,14 +6,14 @@ from unittest.mock import patch
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+from notifications.models import Notification
+from reservations.models import Reservation
+from reservations.tests import ReservationTestDataMixin
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from notifications.models import Notification
 from payments.models import Deposit, Payment, Refund
 from payments.services.webhooks import process_stripe_event
-from reservations.models import Reservation
-from reservations.tests import ReservationTestDataMixin
 
 
 class Tfe83PaymentsAndCancellationTests(ReservationTestDataMixin, TestCase):
@@ -51,7 +51,7 @@ class Tfe83PaymentsAndCancellationTests(ReservationTestDataMixin, TestCase):
         )
 
     def _build_payment_event(self, *, reservation, payment, event_id, event_type, **object_overrides):
-        amount_minor = int((payment.amount * Decimal("100")).quantize(Decimal("1")))
+        amount_minor = int((payment.amount * Decimal(100)).quantize(Decimal(1)))
         payment_intent = {
             "id": payment.stripe_payment_intent_id,
             "amount": amount_minor,

@@ -3,12 +3,17 @@ from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
-
-from accounts.models import ClientDocument, ClientProfile, DocumentVerificationChange, Role
-from accounts.validators import validate_person_name
+from notifications.services import create_notification_once
 from rest_framework.exceptions import ValidationError as SerializerValidationError
+
+from accounts.models import (
+    ClientDocument,
+    ClientProfile,
+    DocumentVerificationChange,
+    Role,
+)
 from accounts.services.profile_status import recalculate_profile_status
-from notifications.services import create_notification
+from accounts.validators import validate_person_name
 
 
 def _is_manager(user):
@@ -20,26 +25,6 @@ def _is_manager(user):
         and role is not None
         and getattr(role, "is_active", False)
         and role.code == Role.Code.GESTIONNAIRE_COMPTABLE
-    )
-
-
-def _notify_once(*, user, notification_type, title, message, related_object_type, related_object_id):
-    existing = user.notifications.filter(
-        notification_type=notification_type,
-        message=message,
-        related_object_type=related_object_type,
-        related_object_id=related_object_id,
-    ).exists()
-    if existing:
-        return None
-
-    return create_notification(
-        user=user,
-        notification_type=notification_type,
-        title=title,
-        message=message,
-        related_object_type=related_object_type,
-        related_object_id=related_object_id,
     )
 
 
@@ -193,7 +178,7 @@ def validate_document(
 
         message = f"Votre document {locked_document.get_document_type_display()} a ete valide."
         def _notify_and_send_email_once() -> None:
-            notification = _notify_once(
+            notification = create_notification_once(
                 user=locked_document.client.user,
                 notification_type="DOCUMENT_VALIDATED",
                 title="Document valide",
@@ -266,7 +251,7 @@ def reject_document(*, document, manager, reason):
             f"Motif: {cleaned_reason}"
         )
         def _notify_and_send_email_once() -> None:
-            notification = _notify_once(
+            notification = create_notification_once(
                 user=locked_document.client.user,
                 notification_type="DOCUMENT_REJECTED",
                 title="Document refuse",

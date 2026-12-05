@@ -94,7 +94,7 @@ export default function InterventionCheckInForm({
     }
 
     const validation = validateInspectionVehicleState({ mileage, energy: energyLevel, anomalyPresent, anomalyDescription, anomalySeverity })
-    if (validation.error) {
+    if (validation.data === null) {
       setLocalError(validation.error)
       return
     }

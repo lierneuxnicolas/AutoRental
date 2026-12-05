@@ -2,9 +2,9 @@ from types import SimpleNamespace
 
 from django.contrib.auth.models import AnonymousUser
 from django.test import TestCase
-from rest_framework.test import APIRequestFactory, force_authenticate
+from rest_framework.test import APIRequestFactory
 
-from accounts.models import ClientProfile, Role, User
+from accounts.models import Role, User
 from accounts.permissions import (
 	IsAdministrator,
 	IsAssignedCleaner,

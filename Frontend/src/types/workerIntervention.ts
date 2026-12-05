@@ -122,6 +122,9 @@ export interface WorkerInterventionCheckInValues {
   anomaly_present: boolean
   anomaly_description?: string
   anomaly_severity?: 'ACCEPTABLE' | 'GRAVE'
+  vehicle_condition?: string
+  cleanliness_state?: string
+  cleanliness_notes?: string
   photos: File[]
 }
 

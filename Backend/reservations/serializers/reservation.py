@@ -1,3 +1,7 @@
+from datetime import datetime
+from decimal import Decimal
+
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from inspections.models import Inspection
@@ -77,6 +81,12 @@ class ReservationCreateRequestSerializer(serializers.Serializer):
         return super().to_internal_value(data)
 
 
+class ReservationUnlockAvailabilitySerializer(serializers.Serializer):
+    allowed = serializers.BooleanField()
+    code = serializers.CharField(allow_null=True)
+    message = serializers.CharField(allow_null=True)
+
+
 class ReservationListDetailSerializer(serializers.ModelSerializer):
     vehicle = ReservationVehicleSummarySerializer(read_only=True)
     rental_amount = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
@@ -90,6 +100,7 @@ class ReservationListDetailSerializer(serializers.ModelSerializer):
     actual_return_at = serializers.SerializerMethodField()
     unlock_availability = serializers.SerializerMethodField()
 
+    @extend_schema_field(ReservationUnlockAvailabilitySerializer(allow_null=True))
     def get_unlock_availability(self, obj):
         if obj.status != Reservation.Status.CONFIRMEE:
             return None
@@ -98,7 +109,7 @@ class ReservationListDetailSerializer(serializers.ModelSerializer):
             return None
         return get_unlock_availability(reservation=obj, requested_by=request.user)
 
-    def get_total_amount(self, obj):
+    def get_total_amount(self, obj) -> Decimal:
         try:
             pricing = calculate_price_simulation(
                 vehicle=obj.vehicle,
@@ -112,11 +123,11 @@ class ReservationListDetailSerializer(serializers.ModelSerializer):
 
         return pricing.total_amount
 
-    def get_invoice_id(self, obj):
+    def get_invoice_id(self, obj) -> int | None:
         invoice = self._primary_invoice(obj)
         return invoice.id if invoice else None
 
-    def get_invoice_pdf_available(self, obj):
+    def get_invoice_pdf_available(self, obj) -> bool:
         invoice = self._primary_invoice(obj)
         if invoice is None:
             return False
@@ -131,13 +142,13 @@ class ReservationListDetailSerializer(serializers.ModelSerializer):
                 return invoice
         return invoices[0] if invoices else None
 
-    def get_actual_pickup_at(self, obj):
+    def get_actual_pickup_at(self, obj) -> datetime | None:
         try:
             return obj.vehicle_access.last_unlocked_at
         except Reservation.vehicle_access.RelatedObjectDoesNotExist:
             return None
 
-    def get_actual_return_at(self, obj):
+    def get_actual_return_at(self, obj) -> datetime | None:
         # VehicleAccess.last_locked_at is overwritten by every client lock action
         # during the rental (not only the final return), so it cannot reliably
         # represent the actual return moment. The return inspection's
@@ -295,25 +306,26 @@ class ReservationCancelRequestSerializer(serializers.Serializer):
         return super().to_internal_value(data)
 
 
-class ReservationCancelResponseSerializer(serializers.Serializer):
-    message = serializers.SerializerMethodField()
-    reservation = ReservationListDetailSerializer()
-    cancellation_financials = serializers.SerializerMethodField()
-
-    def get_message(self, obj):
-        return "Réservation annulée."
-
-    def get_cancellation_financials(self, obj):
-        payload = obj.get("cancellation_financials") if isinstance(obj, dict) else None
-        serializer = ReservationCancellationFinancialsSerializer(instance=payload or {})
-        return serializer.data
-
-
 class ReservationCancellationFinancialsSerializer(serializers.Serializer):
     amount_paid = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
     cancellation_fee = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
     refundable_amount = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
     deposit_release = serializers.CharField(read_only=True)
+
+
+class ReservationCancelResponseSerializer(serializers.Serializer):
+    message = serializers.SerializerMethodField()
+    reservation = ReservationListDetailSerializer()
+    cancellation_financials = serializers.SerializerMethodField()
+
+    def get_message(self, obj) -> str:
+        return "Réservation annulée."
+
+    @extend_schema_field(ReservationCancellationFinancialsSerializer)
+    def get_cancellation_financials(self, obj):
+        payload = obj.get("cancellation_financials") if isinstance(obj, dict) else None
+        serializer = ReservationCancellationFinancialsSerializer(instance=payload or {})
+        return serializer.data
 
 
 class ReservationCancellationPreviewSerializer(serializers.Serializer):

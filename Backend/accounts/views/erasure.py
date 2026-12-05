@@ -28,7 +28,7 @@ class ErasureRequestSerializer(serializers.ModelSerializer):
     closed_at = serializers.DateTimeField(source="user.account_closed_at", read_only=True)
     detail = serializers.SerializerMethodField()
 
-    def get_detail(self, erasure):
+    def get_detail(self, erasure) -> str:
         if erasure.status == AccountErasureRequest.Status.PENDING:
             return erasure.get_reason_display()
         if erasure.processing_status == AccountErasureRequest.ProcessingStatus.COMPLETED:

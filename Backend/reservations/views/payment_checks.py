@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -19,6 +20,23 @@ class PaymentChecksRequestSerializer(serializers.Serializer):
     start_at = serializers.DateTimeField()
     end_at = serializers.DateTimeField()
     reservation_id = serializers.IntegerField(min_value=1, required=False)
+
+
+class PaymentCheckSerializer(serializers.Serializer):
+    valid = serializers.BooleanField()
+    message = serializers.CharField()
+
+
+class PaymentIdentityCheckSerializer(PaymentCheckSerializer):
+    state = serializers.ChoiceField(choices=["pending"], required=False)
+
+
+class PaymentChecksResponseSerializer(serializers.Serializer):
+    account = PaymentCheckSerializer()
+    identity = PaymentIdentityCheckSerializer()
+    license = PaymentCheckSerializer()
+    compatibility = PaymentCheckSerializer()
+    availability = PaymentCheckSerializer()
 
 
 ERROR_MESSAGES = {
@@ -44,6 +62,17 @@ ERROR_MESSAGES = {
 class ReservationPaymentChecksView(APIView):
     permission_classes = [IsAuthenticated, IsClient]
 
+    @extend_schema(
+        tags=["Reservations"],
+        request=PaymentChecksRequestSerializer,
+        responses={
+            200: PaymentChecksResponseSerializer,
+            400: OpenApiResponse(description="Param?tres ou p?riode invalides."),
+            401: OpenApiResponse(description="Authentification requise."),
+            403: OpenApiResponse(description="Acc?s client requis."),
+            404: OpenApiResponse(description="Profil, v?hicule ou r?servation introuvable."),
+        },
+    )
     def post(self, request):
         serializer = PaymentChecksRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

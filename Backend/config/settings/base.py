@@ -207,6 +207,17 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "REST API for AutoRental platform",
     "VERSION": "1.0.0",
     "COMPONENT_SPLIT_REQUEST": True,
+    "ENUM_NAME_OVERRIDES": {
+        "ReservationStatusEnum": "reservations.models.Reservation.Status",
+        "InvoiceStatusEnum": "invoicing.models.Invoice.Status",
+        "VehicleStatusEnum": "vehicles.models.Vehicle.Status",
+        "InspectionStatusEnum": "inspections.models.Inspection.Status",
+        "DamageSeverityEnum": "inspections.models.Damage.Severity",
+        "CurrentDamageSeverityEnum": ["ACCEPTABLE", "GRAVE"],
+        "InterventionDecisionEnum": "interventions.models.Intervention.Decision",
+        "InterventionTypeEnum": "interventions.models.Intervention.Type",
+        "DrivingLicenseTransmissionEnum": "accounts.models.ClientDocument.DrivingLicenseTransmission",
+    },
 }
 
 

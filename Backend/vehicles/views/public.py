@@ -1,11 +1,19 @@
 from django.db.models import Count, Prefetch, Q
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
+from reservations.models import Reservation
 from rest_framework import generics
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from vehicles.filters import VehiclePublicFilter
-from vehicles.models import Brand, Parking, ParkingSpace, Vehicle, VehicleCategory, VehicleEquipment
+from vehicles.models import (
+	Brand,
+	Parking,
+	ParkingSpace,
+	Vehicle,
+	VehicleCategory,
+	VehicleEquipment,
+)
 from vehicles.serializers import (
 	BrandPublicSerializer,
 	ParkingPublicSerializer,
@@ -17,8 +25,6 @@ from vehicles.serializers import (
 	VehiclePublicSerializer,
 )
 from vehicles.services import get_available_vehicles
-from reservations.models import Reservation
-
 
 ErrorDetailResponseSerializer = OpenApiResponse(
 	description="Erreur de validation ou ressource introuvable."
@@ -119,7 +125,7 @@ class VehicleAvailablePublicListView(VehiclePublicListView):
 				type=str,
 				location=OpenApiParameter.QUERY,
 				required=True,
-				description="Date et heure de fin au format ISO 8601 (ex: 2030-01-01T13:00:00+01:00).",
+				description="Date et heure de fin au format ISO 8601 (ex: 2030-01-02T10:00:00+01:00).",
 			),
 		],
 		responses={200: VehiclePublicSerializer(many=True)},

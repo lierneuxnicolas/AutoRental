@@ -1,19 +1,22 @@
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
+from accounts.models import Role
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
-
-from accounts.models import Role
-from inspections.models import Damage, Inspection
-from interventions.models import LockingLog, VehicleAccess
+from inspections.models import Inspection
 from reservations.models import Reservation
 from vehicles.models import Vehicle
+
+from interventions.models import LockingLog, VehicleAccess
+
+logger = logging.getLogger(__name__)
 
 
 RESERVATION_STARTED_NOTIFICATION_TYPE = "RESERVATION_STARTED"
@@ -633,7 +636,7 @@ def _lock_vehicle_internal(
                 user_agent=user_agent,
             )
         except Exception:
-            pass
+            logger.warning("Unable to persist the vehicle lock failure audit record.")
         raise
 
 
@@ -754,24 +757,13 @@ def unlock_vehicle(
                 user_agent=user_agent,
             )
         except Exception:
-            pass
+            logger.warning("Unable to persist the vehicle unlock failure audit record.")
         raise
 
 
 def _build_validity_window(*, reservation: Reservation) -> tuple:
     early_tolerance = timedelta(minutes=getattr(settings, "VEHICLE_UNLOCK_EARLY_TOLERANCE_MINUTES", 30))
     return reservation.start_at - early_tolerance, reservation.end_at
-
-
-def _find_initial_inspection(*, reservation: Reservation) -> Inspection | None:
-    return (
-        Inspection.objects.filter(
-            reservation=reservation,
-            inspection_type=Inspection.Type.INITIAL,
-        )
-        .order_by("-completed_at", "-id")
-        .first()
-    )
 
 def _find_final_inspection(*, reservation: Reservation) -> Inspection | None:
     return (
@@ -782,17 +774,6 @@ def _find_final_inspection(*, reservation: Reservation) -> Inspection | None:
         .order_by("-completed_at", "-id")
         .first()
     )
-
-
-def _has_blocking_critical_issue(*, initial_inspection: Inspection) -> bool:
-    if initial_inspection.has_critical_issue:
-        return True
-
-    return initial_inspection.damages.filter(
-        severity=Damage.Severity.CRITIQUE,
-    ).exclude(
-        status__in=[Damage.Status.RESOLU, Damage.Status.REJETE]
-    ).exists()
 
 
 def _log_once(

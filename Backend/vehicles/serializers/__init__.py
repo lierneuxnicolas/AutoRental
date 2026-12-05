@@ -1,3 +1,5 @@
+from .management import VehicleManagementWriteSerializer, VehicleStatusUpdateSerializer
+from .photos import VehiclePhotoCreateSerializer, VehiclePhotoReadSerializer
 from .public import (
 	BrandPublicSerializer,
 	ParkingPublicSerializer,
@@ -8,20 +10,18 @@ from .public import (
 	VehiclePublicDetailSerializer,
 	VehiclePublicSerializer,
 )
-from .management import VehicleManagementWriteSerializer, VehicleStatusUpdateSerializer
-from .photos import VehiclePhotoCreateSerializer, VehiclePhotoReadSerializer
 
 __all__ = [
-	"VehiclePublicSerializer",
-	"VehiclePublicDetailSerializer",
+	"BrandPublicSerializer",
+	"ParkingPublicSerializer",
+	"ParkingSpacePublicSerializer",
 	"VehicleAvailabilityQuerySerializer",
 	"VehicleCategoryPublicSerializer",
-	"ParkingPublicSerializer",
-	"BrandPublicSerializer",
-	"ParkingSpacePublicSerializer",
 	"VehicleEquipmentCatalogPublicSerializer",
 	"VehicleManagementWriteSerializer",
-	"VehicleStatusUpdateSerializer",
 	"VehiclePhotoCreateSerializer",
 	"VehiclePhotoReadSerializer",
+	"VehiclePublicDetailSerializer",
+	"VehiclePublicSerializer",
+	"VehicleStatusUpdateSerializer",
 ]

@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
+from django.core.cache import caches
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
@@ -16,9 +17,13 @@ from .utils import create_user, ensure_roles
 @override_settings(
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
     FRONTEND_URL="http://localhost:3000",
+    AUTH_RATE_LIMIT_REDIS_URL="",
+    AUTH_RATE_LIMIT_REQUIRE_SHARED=False,
 )
 class TfeMvpAccountsApiTests(APITestCase):
     def setUp(self):
+        caches["auth_rate_limit"].clear()
+        self.addCleanup(caches["auth_rate_limit"].clear)
         self.roles = ensure_roles()
         self.register_url = reverse("accounts:auth-register")
         self.login_url = reverse("accounts:auth-login")
@@ -45,6 +50,7 @@ class TfeMvpAccountsApiTests(APITestCase):
             {"email": "tfe-client@example.com", "password": "LongerStrongPass123!"},
             format="json",
         )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         token = response.data["access"]
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
 

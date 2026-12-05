@@ -1,12 +1,8 @@
 from __future__ import annotations
 
-from decimal import Decimal
-
 from rest_framework import serializers
 
 from reservations.services.pricing import PricingError
-from vehicles.models import Vehicle
-
 
 ALLOWED_REQUEST_FIELDS = {"vehicle_id", "start_at", "end_at", "insurance_type", "reservation_id"}
 
@@ -96,26 +92,3 @@ class PriceSimulationResponseSerializer(serializers.Serializer):
 
 def pricing_error_to_serializer_error(error: PricingError) -> serializers.ValidationError:
     return serializers.ValidationError({"non_field_errors": [error.message]}, code=error.code)
-
-
-def simulate_price_response_payload(
-    *,
-    vehicle_id: int,
-    duration_hours: Decimal,
-    rental_amount: Decimal,
-    insurance_type: str,
-    insurance_amount: Decimal,
-    deposit_amount: Decimal,
-    insurance_included: bool,
-    total_amount: Decimal,
-):
-    return {
-        "vehicle_id": vehicle_id,
-        "duration_hours": duration_hours,
-        "rental_amount": rental_amount,
-        "insurance_type": insurance_type,
-        "insurance_amount": insurance_amount,
-        "deposit_amount": deposit_amount,
-        "insurance_included": insurance_included,
-        "total_amount": total_amount,
-    }

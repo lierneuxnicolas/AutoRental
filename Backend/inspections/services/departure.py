@@ -4,19 +4,17 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
+from accounts.models import Role, User
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
-
-from accounts.models import Role, User
 from inspections.models import Inspection, InspectionPhoto
 from interventions.services.vehicle_access import activate_vehicle_access
-from notifications.services import create_notification
+from notifications.services import create_notification, create_notification_once
 from payments.models import Deposit, Payment
 from reservations.models import Reservation
 from vehicles.constants import MAX_VEHICLE_MILEAGE
 from vehicles.models import Vehicle
-
 
 MANDATORY_PHOTO_TYPES = [
     InspectionPhoto.PhotoType.AVANT,
@@ -97,12 +95,6 @@ def get_departure_window_bounds(*, reservation: Reservation) -> tuple:
     early_tolerance = timedelta(minutes=getattr(settings, "DEPARTURE_INSPECTION_EARLY_TOLERANCE_MINUTES", 30))
     late_tolerance = timedelta(minutes=getattr(settings, "DEPARTURE_INSPECTION_LATE_TOLERANCE_MINUTES", 120))
     return reservation.start_at - early_tolerance, reservation.start_at + late_tolerance
-
-
-def is_departure_window_expired(*, reservation: Reservation, reference_time=None) -> bool:
-    now = reference_time or timezone.now()
-    _, latest_allowed = get_departure_window_bounds(reservation=reservation)
-    return now > latest_allowed
 
 
 def _assert_departure_window(reservation: Reservation) -> None:
@@ -269,26 +261,6 @@ def _validate_damage_photo_ids(*, inspection: Inspection, photo_ids: list[int]) 
     return unique_ids
 
 
-def _notify_once(*, user, notification_type: str, title: str, message: str, related_object_type: str, related_object_id: int):
-    existing = user.notifications.filter(
-        notification_type=notification_type,
-        message=message,
-        related_object_type=related_object_type,
-        related_object_id=related_object_id,
-    ).exists()
-    if existing:
-        return None
-
-    return create_notification(
-        user=user,
-        notification_type=notification_type,
-        title=title,
-        message=message,
-        related_object_type=related_object_type,
-        related_object_id=related_object_id,
-    )
-
-
 def _mark_vehicle_access_ready(*, inspection: Inspection) -> None:
     activate_vehicle_access(
         reservation=inspection.reservation,
@@ -360,8 +332,7 @@ def complete_departure_inspection(
         reservation_locked.status = Reservation.Status.EN_COURS
         reservation_locked.save(update_fields=["status", "updated_at"])
 
-        if mileage >= vehicle_locked.mileage:
-            vehicle_locked.mileage = mileage
+        vehicle_locked.mileage = max(mileage, vehicle_locked.mileage)
         vehicle_locked.status = Vehicle.Status.LOUE
         vehicle_locked.save(update_fields=["status", "mileage", "updated_at"])
 
@@ -371,7 +342,7 @@ def complete_departure_inspection(
             f"L'inspection de depart pour la reservation {reservation_locked.reference} est terminee."
         )
         transaction.on_commit(
-            lambda: _notify_once(
+            lambda: create_notification_once(
                 user=reservation_locked.client.user,
                 notification_type="DEPARTURE_INSPECTION_COMPLETED",
                 title="Inspection de depart terminee",

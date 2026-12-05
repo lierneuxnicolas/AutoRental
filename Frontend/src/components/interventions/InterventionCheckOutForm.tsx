@@ -74,7 +74,7 @@ export default function InterventionCheckOutForm({ initialMileage, initialEnergy
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const validation = validateInspectionVehicleState({ mileage: finalMileage, energy: finalEnergyLevel, anomalyPresent, anomalyDescription, anomalySeverity })
-    if (validation.error) {
+    if (validation.data === null) {
       setLocalError(validation.error)
       return
     }

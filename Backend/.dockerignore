@@ -1,4 +1,4 @@
-# Build with Backend as the context. Include only runtime source and the invoice template.
+# Build with Backend as the context. Include only runtime source.
 **
 !requirements.txt
 !manage.py
@@ -12,7 +12,6 @@
 !payments/**/*.py
 !reservations/**/*.py
 !vehicles/**/*.py
-!invoicing/templates/invoicing/invoice.html
 
 # Development-only modules and fixtures are not needed at runtime.
 **/tests/**

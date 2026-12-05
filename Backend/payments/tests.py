@@ -3,25 +3,28 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import stripe
+from accounts.models import ClientDocument, ClientProfile, Role
+from accounts.tests.utils import create_user, ensure_roles
+from common.models import SystemLog
 from django.conf import settings
 from django.db import IntegrityError
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+from interventions.models import VehicleAccess
+from invoicing.models import Invoice
+from notifications.models import Notification
+from reservations.models import Reservation
 from rest_framework import status
 from rest_framework.test import APIClient
-
-from accounts.models import ClientDocument, ClientProfile, Role
-from common.models import SystemLog
-from invoicing.models import Invoice
-from accounts.tests.utils import create_user, ensure_roles
-from notifications.models import Notification
-from payments.services.deposits import DepositAuthorizationError, authorize_deposit
-from payments.models import Deposit, Payment, Refund, StripeEvent
-from payments.services.webhooks import StripeWebhookProcessingError, process_stripe_event
-from interventions.models import VehicleAccess
-from reservations.models import Reservation
 from vehicles.models import Brand, Parking, ParkingSpace, Vehicle, VehicleCategory
+
+from payments.models import Deposit, Payment, Refund, StripeEvent
+from payments.services.deposits import DepositAuthorizationError, authorize_deposit
+from payments.services.webhooks import (
+	StripeWebhookProcessingError,
+	process_stripe_event,
+)
 
 
 class PaymentsModelValidationTests(TestCase):
@@ -254,7 +257,7 @@ class StripeWebhookBusinessProcessingTests(TestCase):
 		)
 
 	def _build_event(self, event_id, event_type, **object_overrides):
-		amount_minor = int((self.payment.amount * Decimal("100")).quantize(Decimal("1")))
+		amount_minor = int((self.payment.amount * Decimal(100)).quantize(Decimal(1)))
 		payment_intent = {
 			"id": self.payment.stripe_payment_intent_id,
 			"amount": amount_minor,
@@ -274,7 +277,7 @@ class StripeWebhookBusinessProcessingTests(TestCase):
 		}
 
 	def _build_deposit_event(self, event_id, event_type, **object_overrides):
-		amount_minor = int((self.deposit.amount * Decimal("100")).quantize(Decimal("1")))
+		amount_minor = int((self.deposit.amount * Decimal(100)).quantize(Decimal(1)))
 		payment_intent = {
 			"id": self.deposit.stripe_payment_intent_id or "pi_deposit_test_123",
 			"amount": amount_minor,
@@ -1178,7 +1181,7 @@ class StripeWebhookInvoiceNotificationTests(TestCase):
 		)
 
 	def _build_event(self, event_id, event_type):
-		amount_minor = int((self.payment.amount * Decimal("100")).quantize(Decimal("1")))
+		amount_minor = int((self.payment.amount * Decimal(100)).quantize(Decimal(1)))
 		return {
 			"id": event_id,
 			"type": event_type,

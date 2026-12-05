@@ -24,8 +24,8 @@ Aucun endpoint général n'est créé pour eux.
 
 from django.db.models import Prefetch, Q
 from django_filters import rest_framework as filters
-from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
-from rest_framework import generics, status
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer
+from rest_framework import generics, serializers, status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
@@ -683,6 +683,18 @@ class ReservationManagementConfirmChargesView(generics.GenericAPIView):
     permission_classes = [IsAuthenticated, IsManagerOrAdministrator]
     queryset = Reservation.objects.all()
 
+    @extend_schema(
+        tags=["Reservation Management"],
+        request=None,
+        responses={
+            200: ReservationManagementDetailSerializer,
+            400: ErrorDetailResponseSerializer,
+            401: ErrorDetailResponseSerializer,
+            403: ErrorDetailResponseSerializer,
+            404: ErrorDetailResponseSerializer,
+            409: ErrorDetailResponseSerializer,
+        },
+    )
     def post(self, request, *args, **kwargs):
         if request.data:
             return Response({"code": "UNEXPECTED_INPUT", "message": "Les frais sont calculés par le serveur."}, status=status.HTTP_400_BAD_REQUEST)
@@ -915,6 +927,7 @@ class ReservationManagementDepositReleaseView(generics.GenericAPIView):
         return ReservationManagementDetailView().get_queryset()
 
     @extend_schema(
+        request=None,
         tags=["Reservation Management"],
         description=(
             "Libere la caution AUTORISEE ou A_VERIFIER de cette reservation en reutilisant le service "
@@ -926,6 +939,7 @@ class ReservationManagementDepositReleaseView(generics.GenericAPIView):
             401: ErrorDetailResponseSerializer,
             403: ErrorDetailResponseSerializer,
             404: ErrorDetailResponseSerializer,
+            409: ErrorDetailResponseSerializer,
             503: ErrorDetailResponseSerializer,
         },
     )
@@ -974,15 +988,30 @@ class ReservationManagementDepositSettleView(generics.GenericAPIView):
 
     @extend_schema(
         tags=["Reservation Management"],
+        # The confirmation has required fields when present, but the body can be omitted.
+        request={
+            "application/json": {"$ref": "#/components/schemas/ReservationManagementSettlementConfirmationRequest"},
+            "application/x-www-form-urlencoded": ReservationManagementSettlementConfirmationSerializer,
+            "multipart/form-data": ReservationManagementSettlementConfirmationSerializer,
+        },
         description=(
             "Regularise la caution d'une reservation A_CONTROLER en une operation unique : "
             "frais = 0 EUR -> annulation de la preautorisation (liberation integrale) ; "
             "frais > 0 EUR -> capture partielle plafonnee a la caution, le reliquat etant "
             "libere automatiquement par Stripe. Operation idempotente (etat en base + cles "
-            "d'idempotence Stripe)."
+            "d'idempotence Stripe). Le corps de confirmation est facultatif."
         ),
         responses={
-            200: OpenApiResponse(description="Caution regularisee."),
+            200: inline_serializer(name="ReservationDepositSettlement", fields={
+                "message": serializers.CharField(),
+                "deposit_status": serializers.ChoiceField(choices=Deposit.Status.choices),
+                "deposit_amount": serializers.CharField(),
+                "charges_total": serializers.CharField(),
+                "captured_amount": serializers.CharField(),
+                "released_amount": serializers.CharField(),
+                "over_deposit_amount": serializers.CharField(),
+                "stripe_payment_intent_id": serializers.CharField(allow_null=True),
+            }),
             400: ErrorDetailResponseSerializer,
             401: ErrorDetailResponseSerializer,
             403: ErrorDetailResponseSerializer,

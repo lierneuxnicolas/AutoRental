@@ -150,6 +150,129 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/admin/backups/:
+    get:
+      operationId: v1_admin_backups_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBackupRecordList'
+          description: ''
+  /api/v1/admin/backups/{id}/download/:
+    get:
+      operationId: v1_admin_backups_download_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/sql:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '403':
+          description: Acc?s administrateur requis.
+        '404':
+          description: Sauvegarde introuvable ou indisponible.
+  /api/v1/admin/backups/create/:
+    post:
+      operationId: v1_admin_backups_create_create
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupRecord'
+          description: ''
+        '403':
+          description: Acc?s administrateur requis.
+  /api/v1/admin/system-logs/:
+    get:
+      operationId: v1_admin_system_logs_list
+      parameters:
+      - in: query
+        name: level
+        schema:
+          type: string
+          enum:
+          - ERROR
+          - INFO
+          - WARNING
+        description: |-
+          * `INFO` - Info
+          * `WARNING` - Warning
+          * `ERROR` - Error
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: user
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSystemLogList'
+          description: ''
   /api/v1/admin/users/:
     get:
       operationId: v1_admin_users_list
@@ -476,6 +599,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorDetailResponse'
           description: ''
+  /api/v1/brands/:
+    get:
+      operationId: v1_brands_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - Vehicle Brands
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BrandPublic'
+          description: ''
   /api/v1/cleaning/interventions/:
     get:
       operationId: v1_cleaning_interventions_list
@@ -539,6 +689,78 @@ paths:
           description: Erreur de validation ou d'autorisation.
         '404':
           description: Erreur de validation ou d'autorisation.
+  /api/v1/cleaning/interventions/{id}/check-in/:
+    post:
+      operationId: v1_cleaning_interventions_check_in_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Interventions
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InterventionWorkerCheckInRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterventionManagementResponse'
+          description: ''
+        '400':
+          description: Erreur de validation ou d'autorisation.
+        '401':
+          description: Erreur de validation ou d'autorisation.
+        '403':
+          description: Erreur de validation ou d'autorisation.
+        '404':
+          description: Erreur de validation ou d'autorisation.
+        '409':
+          description: Erreur de validation ou d'autorisation.
+  /api/v1/cleaning/interventions/{id}/check-out/:
+    post:
+      operationId: v1_cleaning_interventions_check_out_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Interventions
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InterventionWorkerCheckOutRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterventionManagementResponse'
+          description: ''
+        '400':
+          description: Erreur de validation ou d'autorisation.
+        '401':
+          description: Erreur de validation ou d'autorisation.
+        '403':
+          description: Erreur de validation ou d'autorisation.
+        '404':
+          description: Erreur de validation ou d'autorisation.
+        '409':
+          description: Erreur de validation ou d'autorisation.
   /api/v1/cleaning/interventions/{id}/complete/:
     post:
       operationId: v1_cleaning_interventions_complete_create
@@ -580,6 +802,32 @@ paths:
           description: Erreur de validation ou d'autorisation.
         '409':
           description: Erreur de validation ou d'autorisation.
+  /api/v1/cleaning/interventions/{id}/interrupt/:
+    post:
+      operationId: v1_cleaning_interventions_interrupt_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Interventions
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InterventionWorkerInterruptRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterventionManagementResponse'
+          description: ''
   /api/v1/cleaning/interventions/{id}/photos/:
     post:
       operationId: v1_cleaning_interventions_photos_create
@@ -638,6 +886,48 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/InterventionManagementResponseRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterventionManagementResponse'
+          description: ''
+        '400':
+          description: Erreur de validation ou d'autorisation.
+        '401':
+          description: Erreur de validation ou d'autorisation.
+        '403':
+          description: Erreur de validation ou d'autorisation.
+        '404':
+          description: Erreur de validation ou d'autorisation.
+        '409':
+          description: Erreur de validation ou d'autorisation.
+  /api/v1/cleaning/interventions/{id}/work/:
+    post:
+      operationId: v1_cleaning_interventions_work_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Interventions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterventionWorkerWorkRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InterventionWorkerWorkRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InterventionWorkerWorkRequest'
         required: true
       security:
       - jwtAuth: []
@@ -741,6 +1031,48 @@ paths:
           description: Erreur de validation ou ressource introuvable.
         '404':
           description: Erreur de validation ou ressource introuvable.
+  /api/v1/inspections/{id}/demo-return-key-check/:
+    post:
+      operationId: v1_inspections_demo_return_key_check_create
+      description: Enregistre la verification de cle simulée pour la demonstration;
+        aucun materiel n'est pilote.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Inspections
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InspectionSummaryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InspectionSummaryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InspectionSummaryRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InspectionSummary'
+          description: ''
+        '400':
+          description: Erreur de validation ou ressource introuvable.
+        '401':
+          description: Erreur de validation ou ressource introuvable.
+        '403':
+          description: Erreur de validation ou ressource introuvable.
+        '404':
+          description: Erreur de validation ou ressource introuvable.
   /api/v1/inspections/{id}/photos/:
     post:
       operationId: v1_inspections_photos_create
@@ -786,6 +1118,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/InspectionPhotoRead'
+          description: ''
+        '400':
+          description: Erreur de validation ou ressource introuvable.
+        '401':
+          description: Erreur de validation ou ressource introuvable.
+        '403':
+          description: Erreur de validation ou ressource introuvable.
+        '404':
+          description: Erreur de validation ou ressource introuvable.
+  /api/v1/inspections/{id}/vehicle-state/:
+    post:
+      operationId: v1_inspections_vehicle_state_create
+      description: 'Enregistre l''etape Etat du vehicule pour une inspection INITIAL:
+        kilometrage, niveau d''energie et anomalie eventuelle (description, gravite,
+        photos).'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Inspections
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DepartureVehicleStateRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DepartureVehicleStateRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DepartureVehicleStateRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepartureVehicleStateResponse'
           description: ''
         '400':
           description: Erreur de validation ou ressource introuvable.
@@ -877,6 +1252,22 @@ paths:
           description: Erreur de validation ou d'autorisation.
         '404':
           description: Erreur de validation ou d'autorisation.
+        '503':
+          description: Erreur de validation ou d'autorisation.
+  /api/v1/management/dashboard/:
+    get:
+      operationId: v1_management_dashboard_retrieve
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerDashboard'
+          description: ''
   /api/v1/management/documents/:
     get:
       operationId: v1_management_documents_list
@@ -940,6 +1331,47 @@ paths:
           description: Erreur de validation ou d'autorisation.
         '404':
           description: Erreur de validation ou d'autorisation.
+  /api/v1/management/documents/{id}/file/:
+    get:
+      operationId: v1_management_documents_file_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '401':
+          description: Erreur de validation ou d'autorisation.
+        '403':
+          description: Erreur de validation ou d'autorisation.
+        '404':
+          description: Erreur de validation ou d'autorisation.
+        '415':
+          description: Format de fichier non pris en charge.
   /api/v1/management/documents/{id}/reject/:
     post:
       operationId: v1_management_documents_reject_create
@@ -991,6 +1423,18 @@ paths:
         required: true
       tags:
       - Document Management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManagerValidateDocumentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ManagerValidateDocumentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ManagerValidateDocumentRequest'
+        required: true
       security:
       - jwtAuth: []
       responses:
@@ -1115,6 +1559,97 @@ paths:
           description: Erreur de validation ou d'autorisation.
         '404':
           description: Erreur de validation ou d'autorisation.
+  /api/v1/management/interventions/{id}/decision/:
+    post:
+      operationId: v1_management_interventions_decision_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterventionDecisionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InterventionDecisionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InterventionDecisionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterventionDecision'
+          description: ''
+  /api/v1/management/interventions/assignees/:
+    get:
+      operationId: v1_management_interventions_assignees_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - Management Interventions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InterventionAssignableUser'
+          description: ''
+        '401':
+          description: Erreur de validation ou d'autorisation.
+        '403':
+          description: Erreur de validation ou d'autorisation.
+  /api/v1/management/interventions/plan/:
+    post:
+      operationId: v1_management_interventions_plan_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterventionManagementPlanRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InterventionManagementPlanRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InterventionManagementPlanRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterventionManagementPlan'
+          description: ''
   /api/v1/management/invoices/:
     get:
       operationId: v1_management_invoices_list
@@ -1161,6 +1696,10 @@ paths:
         utilisateurs anonymes. Les mécaniciens/nettoyeurs consomment uniquement les
         données nécessaires via leurs interventions attribuées et un serializer limité.
       parameters:
+      - in: query
+        name: cancellation_source
+        schema:
+          type: string
       - in: query
         name: client
         schema:
@@ -1252,6 +1791,10 @@ paths:
         schema:
           type: string
         description: Rechercher par immatriculation du véhicule (contient).
+      - in: query
+        name: vehicle_search
+        schema:
+          type: string
       tags:
       - Reservation Management
       security:
@@ -1291,7 +1834,118 @@ paths:
           description: Erreur de validation ou d'autorisation.
         '404':
           description: Erreur de validation ou d'autorisation.
+  /api/v1/management/reservations/{id}/additional-charges/:
+    post:
+      operationId: v1_management_reservations_additional_charges_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationManagementAdditionalChargesUpdateRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReservationManagementAdditionalChargesUpdateRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReservationManagementAdditionalChargesUpdateRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationManagementAdditionalChargesUpdateRequest'
+          description: ''
+  /api/v1/management/reservations/{id}/cancel/:
+    post:
+      operationId: v1_management_reservations_cancel_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationUnavailableCancellationResponse'
+          description: ''
+  /api/v1/management/reservations/{id}/cancel-unavailable/:
+    post:
+      operationId: v1_management_reservations_cancel_unavailable_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationUnavailableCancellationResponse'
+          description: ''
+  /api/v1/management/reservations/{id}/cancel-vehicle-unavailable/:
+    post:
+      operationId: v1_management_reservations_cancel_vehicle_unavailable_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationUnavailableCancellationResponse'
+          description: ''
   /api/v1/management/reservations/{id}/complete/:
+    get:
+      operationId: v1_management_reservations_complete_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationManagementCompleteRequest'
+          description: ''
     post:
       operationId: v1_management_reservations_complete_create
       description: Cloture une reservation après les vérifications finales. La reservation
@@ -1334,7 +1988,385 @@ paths:
           description: Erreur de validation ou d'autorisation.
         '409':
           description: Erreur de validation ou d'autorisation.
+  /api/v1/management/reservations/{id}/confirm-return-charges/:
+    post:
+      operationId: v1_management_reservations_confirm_return_charges_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Reservation Management
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationManagementDetail'
+          description: ''
+        '400':
+          description: Erreur de validation ou d'autorisation.
+        '401':
+          description: Erreur de validation ou d'autorisation.
+        '403':
+          description: Erreur de validation ou d'autorisation.
+        '404':
+          description: Erreur de validation ou d'autorisation.
+        '409':
+          description: Erreur de validation ou d'autorisation.
+  /api/v1/management/reservations/{id}/reassign/:
+    post:
+      operationId: v1_management_reservations_reassign_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationReassignRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReservationReassignRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReservationReassignRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationReassignRequest'
+          description: ''
+  /api/v1/management/reservations/{id}/release-deposit/:
+    post:
+      operationId: v1_management_reservations_release_deposit_create
+      description: Libere la caution AUTORISEE ou A_VERIFIER de cette reservation
+        en reutilisant le service de liberation existant (aucune nouvelle logique
+        Stripe).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Reservation Management
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationDepositReleaseResponse'
+          description: ''
+        '400':
+          description: Erreur de validation ou d'autorisation.
+        '401':
+          description: Erreur de validation ou d'autorisation.
+        '403':
+          description: Erreur de validation ou d'autorisation.
+        '404':
+          description: Erreur de validation ou d'autorisation.
+        '409':
+          description: Erreur de validation ou d'autorisation.
+        '503':
+          description: Erreur de validation ou d'autorisation.
+  /api/v1/management/reservations/{id}/replacement-vehicles/:
+    get:
+      operationId: v1_management_reservations_replacement_vehicles_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationReplacementVehicle'
+          description: ''
+  /api/v1/management/reservations/{id}/report-issue/:
+    post:
+      operationId: v1_management_reservations_report_issue_create
+      description: Signale une anomalie constatee lors du controle retour, conserve
+        la caution A_VERIFIER et oriente le vehicule vers le statut operationnel approprie.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Reservation Management
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReservationManagementIssueRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReservationManagementIssueRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationManagementIssueResponse'
+          description: ''
+        '400':
+          description: Erreur de validation ou d'autorisation.
+        '401':
+          description: Erreur de validation ou d'autorisation.
+        '403':
+          description: Erreur de validation ou d'autorisation.
+        '404':
+          description: Erreur de validation ou d'autorisation.
+        '409':
+          description: Erreur de validation ou d'autorisation.
+  /api/v1/management/reservations/{id}/review-decision/:
+    post:
+      operationId: v1_management_reservations_review_decision_create
+      description: Applique la decision du gestionnaire (remise au parc, mise en maintenance
+        ou indisponibilite) suite a une anomalie de check-in, et retire l'indicateur
+        'A verifier' de la reservation. N'affecte ni la caution, ni les inspections/dommages/photos
+        existants.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Reservation Management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationReviewDecisionRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReservationReviewDecisionRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReservationReviewDecisionRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationReviewDecisionResponse'
+          description: ''
+        '400':
+          description: Erreur de validation ou d'autorisation.
+        '401':
+          description: Erreur de validation ou d'autorisation.
+        '403':
+          description: Erreur de validation ou d'autorisation.
+        '404':
+          description: Erreur de validation ou d'autorisation.
+  /api/v1/management/reservations/{id}/settle-deposit/:
+    post:
+      operationId: v1_management_reservations_settle_deposit_create
+      description: 'Regularise la caution d''une reservation A_CONTROLER en une operation
+        unique : frais = 0 EUR -> annulation de la preautorisation (liberation integrale)
+        ; frais > 0 EUR -> capture partielle plafonnee a la caution, le reliquat etant
+        libere automatiquement par Stripe. Operation idempotente (etat en base + cles
+        d''idempotence Stripe). Le corps de confirmation est facultatif.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Reservation Management
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationManagementSettlementConfirmationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReservationManagementSettlementConfirmationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReservationManagementSettlementConfirmationRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationDepositSettlement'
+          description: ''
+        '400':
+          description: Erreur de validation ou d'autorisation.
+        '401':
+          description: Erreur de validation ou d'autorisation.
+        '403':
+          description: Erreur de validation ou d'autorisation.
+        '404':
+          description: Erreur de validation ou d'autorisation.
+        '409':
+          description: Erreur de validation ou d'autorisation.
+        '502':
+          description: Erreur de validation ou d'autorisation.
+        '503':
+          description: Erreur de validation ou d'autorisation.
+  /api/v1/management/users/:
+    get:
+      operationId: v1_management_users_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedManagerUserListList'
+          description: ''
+  /api/v1/management/users/{id}/:
+    get:
+      operationId: v1_management_users_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerUserDetail'
+          description: ''
+  /api/v1/management/users/{id}/status/:
+    patch:
+      operationId: v1_management_users_status_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedManagerUserStatusUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedManagerUserStatusUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedManagerUserStatusUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerUserList'
+          description: ''
+        '400':
+          description: Demande invalide.
+        '401':
+          description: Authentification requise.
+        '403':
+          description: Modification non autoris?e.
+        '404':
+          description: Utilisateur introuvable.
+        '409':
+          description: Un compte cl?tur? ne peut pas ?tre r?activ?.
   /api/v1/management/vehicles/:
+    get:
+      operationId: v1_management_vehicles_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedVehicleManagementListList'
+          description: ''
     post:
       operationId: v1_management_vehicles_create
       tags:
@@ -1593,6 +2625,78 @@ paths:
           description: Erreur de validation ou d'autorisation.
         '404':
           description: Erreur de validation ou d'autorisation.
+  /api/v1/mechanic/interventions/{id}/check-in/:
+    post:
+      operationId: v1_mechanic_interventions_check_in_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Interventions
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InterventionWorkerCheckInRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterventionManagementResponse'
+          description: ''
+        '400':
+          description: Erreur de validation ou d'autorisation.
+        '401':
+          description: Erreur de validation ou d'autorisation.
+        '403':
+          description: Erreur de validation ou d'autorisation.
+        '404':
+          description: Erreur de validation ou d'autorisation.
+        '409':
+          description: Erreur de validation ou d'autorisation.
+  /api/v1/mechanic/interventions/{id}/check-out/:
+    post:
+      operationId: v1_mechanic_interventions_check_out_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Interventions
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InterventionWorkerCheckOutRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterventionManagementResponse'
+          description: ''
+        '400':
+          description: Erreur de validation ou d'autorisation.
+        '401':
+          description: Erreur de validation ou d'autorisation.
+        '403':
+          description: Erreur de validation ou d'autorisation.
+        '404':
+          description: Erreur de validation ou d'autorisation.
+        '409':
+          description: Erreur de validation ou d'autorisation.
   /api/v1/mechanic/interventions/{id}/complete/:
     post:
       operationId: v1_mechanic_interventions_complete_create
@@ -1626,6 +2730,72 @@ paths:
           description: ''
         '400':
           description: Erreur de validation ou d'autorisation.
+        '401':
+          description: Erreur de validation ou d'autorisation.
+        '403':
+          description: Erreur de validation ou d'autorisation.
+        '404':
+          description: Erreur de validation ou d'autorisation.
+        '409':
+          description: Erreur de validation ou d'autorisation.
+  /api/v1/mechanic/interventions/{id}/interrupt/:
+    post:
+      operationId: v1_mechanic_interventions_interrupt_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Interventions
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InterventionWorkerInterruptRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterventionManagementResponse'
+          description: ''
+  /api/v1/mechanic/interventions/{id}/pause/:
+    post:
+      operationId: v1_mechanic_interventions_pause_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Interventions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterventionManagementResponseRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InterventionManagementResponseRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InterventionManagementResponseRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterventionManagementResponse'
+          description: ''
         '401':
           description: Erreur de validation ou d'autorisation.
         '403':
@@ -1670,6 +2840,46 @@ paths:
           description: Erreur de validation ou d'autorisation.
         '409':
           description: Erreur de validation ou d'autorisation.
+  /api/v1/mechanic/interventions/{id}/resume/:
+    post:
+      operationId: v1_mechanic_interventions_resume_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Interventions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterventionManagementResponseRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InterventionManagementResponseRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InterventionManagementResponseRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterventionManagementResponse'
+          description: ''
+        '401':
+          description: Erreur de validation ou d'autorisation.
+        '403':
+          description: Erreur de validation ou d'autorisation.
+        '404':
+          description: Erreur de validation ou d'autorisation.
+        '409':
+          description: Erreur de validation ou d'autorisation.
   /api/v1/mechanic/interventions/{id}/start/:
     post:
       operationId: v1_mechanic_interventions_start_create
@@ -1692,6 +2902,48 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/InterventionManagementResponseRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterventionManagementResponse'
+          description: ''
+        '400':
+          description: Erreur de validation ou d'autorisation.
+        '401':
+          description: Erreur de validation ou d'autorisation.
+        '403':
+          description: Erreur de validation ou d'autorisation.
+        '404':
+          description: Erreur de validation ou d'autorisation.
+        '409':
+          description: Erreur de validation ou d'autorisation.
+  /api/v1/mechanic/interventions/{id}/work/:
+    post:
+      operationId: v1_mechanic_interventions_work_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Interventions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterventionWorkerWorkRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InterventionWorkerWorkRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InterventionWorkerWorkRequest'
         required: true
       security:
       - jwtAuth: []
@@ -1842,6 +3094,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NotificationErrorResponse'
+          description: ''
+  /api/v1/parking-spaces/:
+    get:
+      operationId: v1_parking_spaces_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - Parkings
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ParkingSpacePublic'
           description: ''
   /api/v1/parkings/:
     get:
@@ -2039,6 +3318,64 @@ paths:
           description: Erreur de validation ou d'autorisation.
         '404':
           description: Erreur de validation ou d'autorisation.
+  /api/v1/reservations/{id}/cancel-critical-checkin-anomaly/:
+    post:
+      operationId: v1_reservations_cancel_critical_checkin_anomaly_create
+      description: Annule une réservation CONFIRMEE bloquée par une anomalie GRAVE
+        signalée au check-in. Le véhicule reste A_CONTROLER et les preuves (inspection,
+        dommages, photos) sont conservées.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Reservations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationCancelResponse'
+          description: ''
+        '401':
+          description: Erreur de validation ou d'autorisation.
+        '403':
+          description: Erreur de validation ou d'autorisation.
+        '404':
+          description: Erreur de validation ou d'autorisation.
+        '409':
+          description: Erreur de validation ou d'autorisation.
+  /api/v1/reservations/{id}/cancel-preview/:
+    get:
+      operationId: v1_reservations_cancel_preview_retrieve
+      description: Prévisualise les montants d'annulation calculés côté backend.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Reservations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationCancellationPreview'
+          description: ''
+        '401':
+          description: Erreur de validation ou d'autorisation.
+        '403':
+          description: Erreur de validation ou d'autorisation.
+        '404':
+          description: Erreur de validation ou d'autorisation.
   /api/v1/reservations/{id}/deposit/:
     post:
       operationId: v1_reservations_deposit_create
@@ -2222,6 +3559,17 @@ paths:
         required: true
       tags:
       - Reservations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationPaymentIntentRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReservationPaymentIntentRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReservationPaymentIntentRequestRequest'
       security:
       - jwtAuth: []
       responses:
@@ -2272,6 +3620,69 @@ paths:
           description: Erreur de validation ou d'autorisation.
         '409':
           description: Erreur de validation ou d'autorisation.
+  /api/v1/reservations/dashboard/:
+    get:
+      operationId: v1_reservations_dashboard_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReservationListDetail'
+          description: ''
+  /api/v1/reservations/payment-checks/:
+    post:
+      operationId: v1_reservations_payment_checks_create
+      tags:
+      - Reservations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentChecksRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PaymentChecksRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PaymentChecksRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentChecksResponse'
+          description: ''
+        '400':
+          description: Param?tres ou p?riode invalides.
+        '401':
+          description: Authentification requise.
+        '403':
+          description: Acc?s client requis.
+        '404':
+          description: Profil, v?hicule ou r?servation introuvable.
   /api/v1/simulations/:
     post:
       operationId: v1_simulations_create
@@ -2418,6 +3829,11 @@ paths:
                   type: string
                   format: date
                   nullable: true
+                driving_license_transmission_declared:
+                  type: string
+                  enum:
+                  - MANUAL_AND_AUTOMATIC
+                  - AUTOMATIC_ONLY
               required:
               - document_type
               - document_number
@@ -2463,6 +3879,79 @@ paths:
           description: Erreur de validation ou d'autorisation.
         '404':
           description: Erreur de validation ou d'autorisation.
+  /api/v1/users/me/documents/{id}/file/:
+    get:
+      operationId: v1_users_me_documents_file_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '401':
+          description: Erreur de validation ou d'autorisation.
+        '403':
+          description: Erreur de validation ou d'autorisation.
+        '404':
+          description: Erreur de validation ou d'autorisation.
+        '415':
+          description: Format de fichier non pris en charge.
+  /api/v1/users/me/erasure-requests/:
+    post:
+      operationId: v1_users_me_erasure_requests_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErasurePasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ErasurePasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ErasurePasswordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErasureRequest'
+          description: ''
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErasureRequest'
+          description: ''
   /api/v1/users/me/profile-progress/:
     get:
       operationId: v1_users_me_profile_progress_retrieve
@@ -2507,6 +3996,33 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/VehicleCategoryPublic'
+          description: ''
+  /api/v1/vehicle-equipment/:
+    get:
+      operationId: v1_vehicle_equipment_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - Vehicle Equipment
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VehicleEquipmentCatalogPublic'
           description: ''
   /api/v1/vehicles/:
     get:
@@ -2585,7 +4101,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VehiclePublic'
+                $ref: '#/components/schemas/VehiclePublicDetail'
           description: ''
         '404':
           description: Erreur de validation ou ressource introuvable.
@@ -2607,7 +4123,7 @@ paths:
         name: end
         schema:
           type: string
-        description: 'Date et heure de fin au format ISO 8601 (ex: 2030-01-01T13:00:00+01:00).'
+        description: 'Date et heure de fin au format ISO 8601 (ex: 2030-01-02T10:00:00+01:00).'
         required: true
       - name: ordering
         required: false
@@ -2664,6 +4180,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedVehiclePublicList'
           description: ''
+  /api/v1/vehicles/popular/:
+    get:
+      operationId: v1_vehicles_popular_list
+      description: Retourne les trois véhicules actifs les plus réservés, en excluant
+        les réservations annulées.
+      parameters:
+      - in: query
+        name: brand
+        schema:
+          type: number
+      - in: query
+        name: category
+        schema:
+          type: number
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - ACCIDENTE
+          - A_CONTROLER
+          - DISPONIBLE
+          - INDISPONIBLE
+          - LOUE
+          - MAINTENANCE
+          - NETTOYAGE
+          - RESERVE
+        description: |-
+          * `DISPONIBLE` - Disponible
+          * `RESERVE` - Reserve
+          * `LOUE` - Loue
+          * `A_CONTROLER` - A controler
+          * `MAINTENANCE` - Maintenance
+          * `NETTOYAGE` - Nettoyage
+          * `ACCIDENTE` - Accidente
+          * `INDISPONIBLE` - Indisponible
+      tags:
+      - Vehicles
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VehiclePublic'
+          description: ''
 components:
   schemas:
     AdminUserList:
@@ -2709,6 +4284,18 @@ components:
       - id
       - last_name
       - role
+    AnomalyTypeEnum:
+      enum:
+      - MECANIQUE
+      - ACCIDENT
+      - NETTOYAGE
+      - AUTRE
+      type: string
+      description: |-
+        * `MECANIQUE` - Mecanique
+        * `ACCIDENT` - Accident
+        * `NETTOYAGE` - Nettoyage
+        * `AUTRE` - Autre
     AuthUserResponse:
       type: object
       properties:
@@ -2733,6 +4320,101 @@ components:
       - id
       - last_name
       - role
+    BackupRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        filename:
+          type: string
+          readOnly: true
+        backup_type:
+          allOf:
+          - $ref: '#/components/schemas/BackupTypeEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/BackupRecordStatusEnum'
+          readOnly: true
+        file_size:
+          type: integer
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        error_message:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - backup_type
+      - completed_at
+      - created_at
+      - error_message
+      - file_size
+      - filename
+      - id
+      - status
+    BackupRecordStatusEnum:
+      enum:
+      - EN_COURS
+      - REUSSIE
+      - ECHEC
+      type: string
+      description: |-
+        * `EN_COURS` - En cours
+        * `REUSSIE` - Reussie
+        * `ECHEC` - Echec
+    BackupTypeEnum:
+      enum:
+      - DATABASE
+      type: string
+      description: '* `DATABASE` - Database'
+    BlankEnum:
+      enum:
+      - ''
+    BrandPublic:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+      required:
+      - id
+      - name
+    CancellationSourceEnum:
+      enum:
+      - CLIENT
+      - GESTIONNAIRE
+      - SYSTEME
+      type: string
+      description: |-
+        * `CLIENT` - Client
+        * `GESTIONNAIRE` - Gestionnaire
+        * `SYSTEME` - Systeme
+    ChargeTypeEnum:
+      enum:
+      - RETARD
+      - CARBURANT
+      - KILOMETRAGE
+      - DEGATS
+      type: string
+      description: |-
+        * `RETARD` - Retard
+        * `CARBURANT` - Carburant
+        * `KILOMETRAGE` - Kilometrage
+        * `DEGATS` - Degats
     ClientDocumentRead:
       type: object
       properties:
@@ -2749,9 +4431,22 @@ components:
           format: date
           nullable: true
         status:
-          $ref: '#/components/schemas/StatusF0aEnum'
+          type: string
+          readOnly: true
         rejection_reason:
           type: string
+        driving_license_category:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/DrivingLicenseCategoryEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        driving_license_transmission:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/DrivingLicenseTransmissionEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
         uploaded_at:
           type: string
           format: date-time
@@ -2764,7 +4459,6 @@ components:
           type: boolean
         file:
           type: string
-          format: uri
           nullable: true
           readOnly: true
       required:
@@ -2772,6 +4466,7 @@ components:
       - document_type
       - file
       - id
+      - status
       - uploaded_at
     ClientProfileMe:
       type: object
@@ -2805,11 +4500,13 @@ components:
           type: string
           format: date
           nullable: true
+        identity_locked:
+          type: boolean
+          readOnly: true
         address:
           type: string
         profile_status:
-          allOf:
-          - $ref: '#/components/schemas/ProfileStatusEnum'
+          type: string
           readOnly: true
         rejection_reason:
           type: string
@@ -2828,6 +4525,7 @@ components:
       - email
       - email_verified
       - id
+      - identity_locked
       - profile_status
       - rejection_reason
       - role
@@ -2849,19 +4547,41 @@ components:
           type: boolean
         driving_license_valid:
           type: boolean
+        driving_license_transmission:
+          type: string
+          nullable: true
+        identity_card_issue:
+          type: string
+          nullable: true
+        driving_license_issue:
+          type: string
+          nullable: true
+        profile_status:
+          $ref: '#/components/schemas/ProfileStatusEnum'
+        needs_client_action:
+          type: boolean
+        documents_need_action:
+          type: boolean
       required:
       - account_created
+      - documents_need_action
+      - driving_license_issue
       - driving_license_valid
       - email_verified
+      - identity_card_issue
       - identity_card_valid
+      - needs_client_action
       - percentage
       - personal_information_complete
+      - profile_status
     CompleteDepartureInspectionRequestRequest:
       type: object
       properties:
         mileage:
           type: integer
+          maximum: 4294967295
           minimum: 0
+          format: int64
         energy_level_percent:
           type: integer
           maximum: 100
@@ -2872,6 +4592,19 @@ components:
       required:
       - energy_level_percent
       - mileage
+    CurrencyEnum:
+      enum:
+      - EUR
+      type: string
+      description: '* `EUR` - EUR'
+    CurrentDamageSeverityEnum:
+      enum:
+      - ACCEPTABLE
+      - GRAVE
+      type: string
+      description: |-
+        * `ACCEPTABLE` - ACCEPTABLE
+        * `GRAVE` - GRAVE
     CurrentUser:
       type: object
       properties:
@@ -2911,6 +4644,22 @@ components:
       - id
       - last_name
       - role
+    DamageSeverityEnum:
+      enum:
+      - MINEUR
+      - MODERE
+      - MAJEUR
+      - CRITIQUE
+      - ACCEPTABLE
+      - GRAVE
+      type: string
+      description: |-
+        * `MINEUR` - Mineur
+        * `MODERE` - Modere
+        * `MAJEUR` - Majeur
+        * `CRITIQUE` - Critique
+        * `ACCEPTABLE` - Acceptable
+        * `GRAVE` - Grave
     DepartureInspectionResponse:
       type: object
       properties:
@@ -2932,6 +4681,78 @@ components:
       - inspection
       - mandatory_photo_types
       - missing_fields
+    DepartureVehicleStateRequestRequest:
+      type: object
+      properties:
+        mileage:
+          type: integer
+          maximum: 4294967295
+          minimum: 0
+          format: int64
+        energy_level_percent:
+          type: integer
+          maximum: 100
+          minimum: 0
+        anomaly_present:
+          type: boolean
+        anomaly_description:
+          type: string
+          default: ''
+        anomaly_severity:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/DamageSeverityEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        photo_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+      required:
+      - anomaly_present
+      - energy_level_percent
+      - mileage
+    DepartureVehicleStateResponse:
+      type: object
+      properties:
+        inspection:
+          allOf:
+          - $ref: '#/components/schemas/InspectionSummary'
+          readOnly: true
+        damage:
+          allOf:
+          - $ref: '#/components/schemas/InspectionDamageRead'
+          readOnly: true
+          nullable: true
+        vehicle_status:
+          type: string
+          readOnly: true
+      required:
+      - damage
+      - inspection
+      - vehicle_status
+    DepositStatusEnum:
+      enum:
+      - CREE
+      - EN_ATTENTE
+      - AUTORISEE
+      - A_VERIFIER
+      - CAPTUREE
+      - LIBEREE
+      - ECHOUEE
+      - ANNULEE
+      - EXPIREE
+      type: string
+      description: |-
+        * `CREE` - Cree
+        * `EN_ATTENTE` - En attente
+        * `AUTORISEE` - Autorisee
+        * `A_VERIFIER` - A verifier
+        * `CAPTUREE` - Capturee
+        * `LIBEREE` - Liberee
+        * `ECHOUEE` - Echouee
+        * `ANNULEE` - Annulee
+        * `EXPIREE` - Expiree
     DocumentTypeEnum:
       enum:
       - CARTE_IDENTITE
@@ -2940,6 +4761,100 @@ components:
       description: |-
         * `CARTE_IDENTITE` - Carte d'identite
         * `PERMIS_CONDUIRE` - Permis de conduire
+    DrivingLicenseCategoryEnum:
+      enum:
+      - AM
+      - A1
+      - A2
+      - A
+      - B
+      - BE
+      - C1
+      - C1E
+      - C
+      - CE
+      - D1
+      - D1E
+      - D
+      - DE
+      type: string
+      description: |-
+        * `AM` - AM
+        * `A1` - A1
+        * `A2` - A2
+        * `A` - A
+        * `B` - B
+        * `BE` - BE
+        * `C1` - C1
+        * `C1E` - C1E
+        * `C` - C
+        * `CE` - CE
+        * `D1` - D1
+        * `D1E` - D1E
+        * `D` - D
+        * `DE` - DE
+    DrivingLicenseTransmissionEnum:
+      enum:
+      - MANUAL_AND_AUTOMATIC
+      - AUTOMATIC_ONLY
+      type: string
+      description: |-
+        * `MANUAL_AND_AUTOMATIC` - Manuelle et automatique
+        * `AUTOMATIC_ONLY` - Automatique uniquement (code 78)
+    ErasurePasswordRequest:
+      type: object
+      properties:
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - password
+    ErasureRequest:
+      type: object
+      properties:
+        requested_at:
+          type: string
+          format: date-time
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/ErasureStatusEnum'
+        reason:
+          oneOf:
+          - $ref: '#/components/schemas/ReasonEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        reason_detail:
+          type: string
+          readOnly: true
+        closed_at:
+          type: string
+          format: date-time
+          readOnly: true
+        processing_status:
+          $ref: '#/components/schemas/ProcessingStatusEnum'
+        processed_at:
+          type: string
+          format: date-time
+          nullable: true
+        processing_error:
+          type: string
+          maxLength: 30
+        detail:
+          type: string
+          readOnly: true
+      required:
+      - closed_at
+      - detail
+      - reason_detail
+      - requested_at
+    ErasureStatusEnum:
+      enum:
+      - PENDING
+      - CLOSED
+      type: string
+      description: |-
+        * `PENDING` - En attente
+        * `CLOSED` - Compte clôturé
     ErrorDetailResponse:
       type: object
       properties:
@@ -2947,6 +4862,16 @@ components:
           type: string
       required:
       - detail
+    GeneralConditionEnum:
+      enum:
+      - BON
+      - A_SURVEILLER
+      - MAUVAIS
+      type: string
+      description: |-
+        * `BON` - Bon
+        * `A_SURVEILLER` - A surveiller
+        * `MAUVAIS` - Mauvais
     InspectionDamageCreateRequest:
       type: object
       properties:
@@ -2954,7 +4879,7 @@ components:
           type: string
           minLength: 1
         severity:
-          $ref: '#/components/schemas/SeverityEnum'
+          $ref: '#/components/schemas/CurrentDamageSeverityEnum'
         location:
           type: string
           minLength: 1
@@ -2983,12 +4908,14 @@ components:
         description:
           type: string
         severity:
-          $ref: '#/components/schemas/SeverityEnum'
+          $ref: '#/components/schemas/DamageSeverityEnum'
         location:
           type: string
           maxLength: 120
         photo_ids:
-          type: string
+          type: array
+          items:
+            type: integer
           readOnly: true
         created_at:
           type: string
@@ -3040,6 +4967,18 @@ components:
       - id
       - inspection
       - photo_type
+    InspectionStatusEnum:
+      enum:
+      - BROUILLON
+      - EN_COURS
+      - TERMINE
+      - ANNULE
+      type: string
+      description: |-
+        * `BROUILLON` - Brouillon
+        * `EN_COURS` - En cours
+        * `TERMINE` - Termine
+        * `ANNULE` - Annule
     InspectionSummary:
       type: object
       properties:
@@ -3048,10 +4987,11 @@ components:
           readOnly: true
         reservation:
           type: integer
+          nullable: true
         inspection_type:
           $ref: '#/components/schemas/InspectionTypeEnum'
         status:
-          $ref: '#/components/schemas/InspectionSummaryStatusEnum'
+          $ref: '#/components/schemas/InspectionStatusEnum'
         mileage:
           type: integer
           maximum: 4294967295
@@ -3074,6 +5014,10 @@ components:
           format: date-time
           nullable: true
         completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        demo_key_check_completed_at:
           type: string
           format: date-time
           nullable: true
@@ -3092,17 +5036,17 @@ components:
       - created_at
       - id
       - inspection_type
-      - reservation
       - updated_at
     InspectionSummaryRequest:
       type: object
       properties:
         reservation:
           type: integer
+          nullable: true
         inspection_type:
           $ref: '#/components/schemas/InspectionTypeEnum'
         status:
-          $ref: '#/components/schemas/InspectionSummaryStatusEnum'
+          $ref: '#/components/schemas/InspectionStatusEnum'
         mileage:
           type: integer
           maximum: 4294967295
@@ -3128,32 +5072,58 @@ components:
           type: string
           format: date-time
           nullable: true
+        demo_key_check_completed_at:
+          type: string
+          format: date-time
+          nullable: true
         completed_by:
           type: integer
           nullable: true
       required:
       - inspection_type
-      - reservation
-    InspectionSummaryStatusEnum:
-      enum:
-      - BROUILLON
-      - EN_COURS
-      - TERMINE
-      - ANNULE
-      type: string
-      description: |-
-        * `BROUILLON` - Brouillon
-        * `EN_COURS` - En cours
-        * `TERMINE` - Termine
-        * `ANNULE` - Annule
     InspectionTypeEnum:
       enum:
+      - REFERENCE
       - INITIAL
       - FINAL
       type: string
       description: |-
+        * `REFERENCE` - Reference vehicule
         * `INITIAL` - Initial
         * `FINAL` - Final
+    InsuranceTypeEnum:
+      enum:
+      - STANDARD
+      - COMPLEMENTAIRE
+      type: string
+      description: |-
+        * `STANDARD` - STANDARD
+        * `COMPLEMENTAIRE` - COMPLEMENTAIRE
+    InterventionAssignableUser:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        first_name:
+          type: string
+          readOnly: true
+        last_name:
+          type: string
+          readOnly: true
+        role:
+          type: string
+          readOnly: true
+      required:
+      - email
+      - first_name
+      - id
+      - last_name
+      - role
     InterventionAssigneeSummary:
       type: object
       properties:
@@ -3179,6 +5149,62 @@ components:
       - id
       - last_name
       - role
+    InterventionDecision:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/InterventionDecisionEnum'
+        comment:
+          type: string
+          default: ''
+        assigned_user_id:
+          type: integer
+          minimum: 1
+        planned_start_date:
+          type: string
+          format: date
+        planned_end_date:
+          type: string
+          format: date
+        description:
+          type: string
+          default: ''
+      required:
+      - decision
+    InterventionDecisionEnum:
+      enum:
+      - RETURN_TO_PARK
+      - MARK_UNAVAILABLE
+      - PLAN_MAINTENANCE
+      - PLAN_CLEANING
+      type: string
+      description: |-
+        * `RETURN_TO_PARK` - Remis au parc
+        * `MARK_UNAVAILABLE` - Rendu indisponible
+        * `PLAN_MAINTENANCE` - Nouvelle maintenance planifiée
+        * `PLAN_CLEANING` - Nouveau nettoyage planifié
+    InterventionDecisionRequest:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/InterventionDecisionEnum'
+        comment:
+          type: string
+          default: ''
+        assigned_user_id:
+          type: integer
+          minimum: 1
+        planned_start_date:
+          type: string
+          format: date
+        planned_end_date:
+          type: string
+          format: date
+        description:
+          type: string
+          default: ''
+      required:
+      - decision
     InterventionManagementCreateRequest:
       type: object
       properties:
@@ -3188,11 +5214,64 @@ components:
           type: integer
           nullable: true
         type:
-          $ref: '#/components/schemas/TypeEnum'
+          $ref: '#/components/schemas/InterventionTypeEnum'
         description:
           type: string
           default: ''
       required:
+      - type
+      - vehicle_id
+    InterventionManagementPlan:
+      type: object
+      properties:
+        vehicle_id:
+          type: integer
+          minimum: 1
+        type:
+          $ref: '#/components/schemas/InterventionTypeEnum'
+        assigned_user_id:
+          type: integer
+          minimum: 1
+        planned_start_date:
+          type: string
+          format: date
+        planned_end_date:
+          type: string
+          format: date
+        description:
+          type: string
+      required:
+      - assigned_user_id
+      - description
+      - planned_end_date
+      - planned_start_date
+      - type
+      - vehicle_id
+    InterventionManagementPlanRequest:
+      type: object
+      properties:
+        vehicle_id:
+          type: integer
+          minimum: 1
+        type:
+          $ref: '#/components/schemas/InterventionTypeEnum'
+        assigned_user_id:
+          type: integer
+          minimum: 1
+        planned_start_date:
+          type: string
+          format: date
+        planned_end_date:
+          type: string
+          format: date
+        description:
+          type: string
+          minLength: 1
+      required:
+      - assigned_user_id
+      - description
+      - planned_end_date
+      - planned_start_date
       - type
       - vehicle_id
     InterventionManagementResponse:
@@ -3213,6 +5292,12 @@ components:
           $ref: '#/components/schemas/InterventionManagementResponseStatusEnum'
         description:
           type: string
+        cancellation_reason:
+          type: string
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
         vehicle:
           allOf:
           - $ref: '#/components/schemas/InterventionVehicleSummary'
@@ -3231,6 +5316,61 @@ components:
           allOf:
           - $ref: '#/components/schemas/InterventionAssigneeSummary'
           readOnly: true
+        check_in:
+          allOf:
+          - $ref: '#/components/schemas/TechnicalInspectionSummary'
+          nullable: true
+          readOnly: true
+        check_out:
+          allOf:
+          - $ref: '#/components/schemas/TechnicalInspectionSummary'
+          nullable: true
+          readOnly: true
+        estimated_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        planned_start_at:
+          type: string
+          format: date-time
+          nullable: true
+        planned_end_at:
+          type: string
+          format: date-time
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        decision:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/InterventionDecisionEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        decided_at:
+          type: string
+          format: date-time
+          nullable: true
+        decided_by:
+          type: integer
+          nullable: true
+        decision_comment:
+          type: string
+        work_data:
+          readOnly: true
+        work_periods:
+          type: array
+          items:
+            $ref: '#/components/schemas/InterventionWorkPeriod'
+          readOnly: true
+        final_report:
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -3241,8 +5381,11 @@ components:
           readOnly: true
       required:
       - assigned_to
+      - check_in
+      - check_out
       - created_at
       - created_by
+      - final_report
       - id
       - intervention_type
       - reference
@@ -3250,6 +5393,8 @@ components:
       - type
       - updated_at
       - vehicle
+      - work_data
+      - work_periods
     InterventionManagementResponseRequest:
       type: object
       properties:
@@ -3263,6 +5408,48 @@ components:
           $ref: '#/components/schemas/InterventionManagementResponseStatusEnum'
         description:
           type: string
+        cancellation_reason:
+          type: string
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        estimated_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        planned_start_at:
+          type: string
+          format: date-time
+          nullable: true
+        planned_end_at:
+          type: string
+          format: date-time
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        decision:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/InterventionDecisionEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        decided_at:
+          type: string
+          format: date-time
+          nullable: true
+        decided_by:
+          type: integer
+          nullable: true
+        decision_comment:
+          type: string
       required:
       - intervention_type
       - reference
@@ -3270,14 +5457,18 @@ components:
       enum:
       - A_ATTRIBUER
       - ATTRIBUEE
+      - PLANIFIEE
       - EN_COURS
+      - EN_PAUSE
       - TERMINEE
       - ANNULEE
       type: string
       description: |-
         * `A_ATTRIBUER` - A attribuer
         * `ATTRIBUEE` - Attribuee
+        * `PLANIFIEE` - Planifiee
         * `EN_COURS` - En cours
+        * `EN_PAUSE` - En pause
         * `TERMINEE` - Terminee
         * `ANNULEE` - Annulee
     InterventionReservationSummary:
@@ -3315,17 +5506,152 @@ components:
         model_name:
           type: string
           readOnly: true
+        color:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        parking_name:
+          type: string
+          readOnly: true
+        parking_space_number:
+          type: string
+          readOnly: true
       required:
       - brand
+      - color
       - id
       - model_name
+      - parking_name
+      - parking_space_number
       - registration_number
+      - status
+    InterventionWorkPeriod:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - id
+      - started_at
+    InterventionWorkPeriodRequest:
+      type: object
+      properties:
+        started_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - started_at
+    InterventionWorkerCheckInRequestRequest:
+      type: object
+      properties:
+        mileage:
+          type: integer
+          minimum: 0
+        energy_level_percent:
+          type: integer
+          maximum: 100
+          minimum: 0
+          default: 0
+        observations:
+          type: string
+          minLength: 1
+        anomaly_present:
+          type: boolean
+          default: false
+        anomaly_description:
+          type: string
+        anomaly_severity:
+          oneOf:
+          - $ref: '#/components/schemas/CurrentDamageSeverityEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        vehicle_condition:
+          type: string
+        cleanliness_state:
+          type: string
+        cleanliness_notes:
+          type: string
+        photos:
+          type: array
+          items:
+            type: string
+            format: binary
+      required:
+      - mileage
+      - observations
+    InterventionWorkerCheckOutRequest:
+      type: object
+      properties:
+        final_mileage:
+          type: integer
+          minimum: 0
+        final_vehicle_state:
+          type: string
+          default: ''
+        conclusions:
+          type: string
+          default: ''
+        final_energy_level_percent:
+          type: integer
+          maximum: 100
+          minimum: 0
+          default: 0
+        vehicle_operational:
+          type: boolean
+          nullable: true
+        vehicle_clean:
+          type: boolean
+          nullable: true
+        new_intervention_needed:
+          type: boolean
+          default: false
+        final_comment:
+          type: string
+          default: ''
+        anomaly_present:
+          type: boolean
+          default: false
+        anomaly_description:
+          type: string
+          default: ''
+        anomaly_severity:
+          oneOf:
+          - $ref: '#/components/schemas/CurrentDamageSeverityEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+      required:
+      - final_mileage
     InterventionWorkerCompleteRequest:
       type: object
       properties:
         report:
           type: string
           default: ''
+    InterventionWorkerInterruptRequest:
+      type: object
+      properties:
+        reason_type:
+          $ref: '#/components/schemas/ReasonTypeEnum'
+        reason_detail:
+          type: string
+          default: ''
+        photo:
+          type: string
+          format: binary
+      required:
+      - reason_type
     InterventionWorkerPhotoResponse:
       type: object
       properties:
@@ -3360,6 +5686,17 @@ components:
           default: ''
       required:
       - file
+    InterventionWorkerWorkRequest:
+      type: object
+      properties:
+        work_data: {}
+        estimated_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+      required:
+      - work_data
     InvoiceDetail:
       type: object
       properties:
@@ -3377,7 +5714,7 @@ components:
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/Status318Enum'
+          - $ref: '#/components/schemas/InvoiceStatusEnum'
           readOnly: true
         issue_date:
           type: string
@@ -3409,6 +5746,7 @@ components:
           readOnly: true
         pdf_url:
           type: string
+          nullable: true
           readOnly: true
         lines:
           type: array
@@ -3484,7 +5822,7 @@ components:
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/Status318Enum'
+          - $ref: '#/components/schemas/InvoiceStatusEnum'
           readOnly: true
         issue_date:
           type: string
@@ -3506,6 +5844,28 @@ components:
       - reservation_id
       - status
       - total_amount
+    InvoiceStatusEnum:
+      enum:
+      - DRAFT
+      - ISSUED
+      - PAID
+      - CANCELLED
+      type: string
+      description: |-
+        * `DRAFT` - Draft
+        * `ISSUED` - Issued
+        * `PAID` - Paid
+        * `CANCELLED` - Cancelled
+    LevelEnum:
+      enum:
+      - INFO
+      - WARNING
+      - ERROR
+      type: string
+      description: |-
+        * `INFO` - Info
+        * `WARNING` - Warning
+        * `ERROR` - Error
     LineTypeEnum:
       enum:
       - VEHICLE_RENTAL
@@ -3577,6 +5937,9 @@ components:
         client_last_name:
           type: string
           readOnly: true
+        client_profile_status:
+          type: string
+          readOnly: true
         document_type:
           $ref: '#/components/schemas/DocumentTypeEnum'
         document_number:
@@ -3584,15 +5947,37 @@ components:
           maxLength: 120
         file:
           type: string
-          format: uri
           nullable: true
           readOnly: true
         expiration_date:
           type: string
           format: date
           nullable: true
+        verified_date_of_birth:
+          type: string
+          format: date
+          nullable: true
+        driving_license_category:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/DrivingLicenseCategoryEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        driving_license_transmission:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/DrivingLicenseTransmissionEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        driving_license_transmission_declared:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/DrivingLicenseTransmissionEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
         status:
-          $ref: '#/components/schemas/StatusF0aEnum'
+          type: string
+          readOnly: true
         rejection_reason:
           type: string
         uploaded_at:
@@ -3627,11 +6012,13 @@ components:
       - client_email
       - client_first_name
       - client_last_name
+      - client_profile_status
       - created_at
       - document_number
       - document_type
       - file
       - id
+      - status
       - updated_at
       - uploaded_at
       - validated_by
@@ -3664,8 +6051,15 @@ components:
           type: string
           format: date
           nullable: true
+        driving_license_transmission:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/DrivingLicenseTransmissionEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
         status:
-          $ref: '#/components/schemas/StatusF0aEnum'
+          type: string
+          readOnly: true
         is_active:
           type: boolean
         uploaded_at:
@@ -3689,8 +6083,54 @@ components:
       - document_number
       - document_type
       - id
+      - status
       - uploaded_at
       - validated_by_email
+    ManagerDashboard:
+      type: object
+      properties:
+        pending_documents:
+          type: integer
+          minimum: 0
+        available_vehicles:
+          type: integer
+          minimum: 0
+        reservations_to_check:
+          type: integer
+          minimum: 0
+        active_users:
+          type: integer
+          minimum: 0
+        open_interventions:
+          type: integer
+          minimum: 0
+        revenue:
+          $ref: '#/components/schemas/ManagerDashboardRevenue'
+      required:
+      - active_users
+      - available_vehicles
+      - open_interventions
+      - pending_documents
+      - reservations_to_check
+      - revenue
+    ManagerDashboardRevenue:
+      type: object
+      properties:
+        amount:
+          type: string
+        currency:
+          $ref: '#/components/schemas/CurrencyEnum'
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+      required:
+      - amount
+      - currency
+      - period_end
+      - period_start
     ManagerRejectDocumentRequest:
       type: object
       properties:
@@ -3699,6 +6139,113 @@ components:
           minLength: 1
       required:
       - reason
+    ManagerUserDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+          title: Email address
+          maxLength: 254
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        role:
+          type: string
+          nullable: true
+          readOnly: true
+        is_active:
+          type: boolean
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+        date_of_birth:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - date_joined
+      - date_of_birth
+      - email
+      - first_name
+      - id
+      - last_name
+      - phone
+      - role
+    ManagerUserList:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+          title: Email address
+          maxLength: 254
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        role:
+          type: string
+          nullable: true
+          readOnly: true
+        is_active:
+          type: boolean
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - date_joined
+      - email
+      - first_name
+      - id
+      - last_name
+      - role
+    ManagerValidateDocumentRequest:
+      type: object
+      properties:
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        document_number:
+          type: string
+          minLength: 1
+          maxLength: 120
+        expiration_date:
+          type: string
+          format: date
+        verified_date_of_birth:
+          type: string
+          format: date
+          nullable: true
+        driving_license_transmission:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/DrivingLicenseTransmissionEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - document_number
+      - expiration_date
     MessageResponse:
       type: object
       properties:
@@ -3795,6 +6342,9 @@ components:
           minimum: 0
       required:
       - unread_count
+    NullEnum:
+      enum:
+      - null
     PaginatedAdminUserListList:
       type: object
       required:
@@ -3818,6 +6368,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AdminUserList'
+    PaginatedBackupRecordList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BackupRecord'
     PaginatedClientDocumentReadList:
       type: object
       required:
@@ -3910,6 +6483,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ManagerClientDocumentList'
+    PaginatedManagerUserListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ManagerUserList'
     PaginatedNotificationList:
       type: object
       required:
@@ -3956,6 +6552,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ReservationListDetail'
+    PaginatedSystemLogList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SystemLog'
+    PaginatedVehicleManagementListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/VehicleManagementList'
     PaginatedVehiclePublicList:
       type: object
       required:
@@ -4008,6 +6650,31 @@ components:
       - id
       - name
       - public_capacity
+    ParkingSpacePublic:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        number:
+          type: string
+          maxLength: 50
+        parking_id:
+          type: integer
+          readOnly: true
+        parking_name:
+          type: string
+          readOnly: true
+        occupied_by_vehicle_id:
+          type: integer
+          nullable: true
+          readOnly: true
+      required:
+      - id
+      - number
+      - occupied_by_vehicle_id
+      - parking_id
+      - parking_name
     PasswordResetConfirmRequest:
       type: object
       properties:
@@ -4067,6 +6734,11 @@ components:
       properties:
         assigned_user_id:
           type: integer
+    PatchedManagerUserStatusUpdateRequest:
+      type: object
+      properties:
+        is_active:
+          type: boolean
     PatchedVehicleManagementWriteRequest:
       type: object
       properties:
@@ -4076,6 +6748,11 @@ components:
           type: integer
         parking_space:
           type: integer
+        category_daily_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          writeOnly: true
         registration_number:
           type: string
           minLength: 1
@@ -4115,20 +6792,185 @@ components:
           maximum: 4294967295
           minimum: 0
           format: int64
+        power_hp:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        consumption:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,2}(?:\.\d{0,2})?$
+          nullable: true
+        trunk_volume:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        euro_standard:
+          type: string
+          nullable: true
+          maxLength: 50
+        included_km_per_day:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        extra_km_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          nullable: true
+        minimum_age:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        required_license:
+          type: string
+          nullable: true
+          maxLength: 100
+        recommended_use:
+          type: string
         description:
           type: string
         status:
-          $ref: '#/components/schemas/Status081Enum'
+          allOf:
+          - $ref: '#/components/schemas/VehicleStatusEnum'
+          default: DISPONIBLE
         is_active:
           type: boolean
+        equipment:
+          type: array
+          items:
+            type: integer
+        initial_energy_level_percent:
+          type: integer
+          maximum: 100
+          minimum: 0
+          writeOnly: true
+        initial_damages:
+          type: string
+          writeOnly: true
+          default: '[]'
+        initial_damage_photos:
+          type: array
+          items:
+            type: string
+            format: binary
+          writeOnly: true
+        reference_front_left:
+          type: string
+          format: binary
+          writeOnly: true
+        reference_front_right:
+          type: string
+          format: binary
+          writeOnly: true
+        reference_rear_left:
+          type: string
+          format: binary
+          writeOnly: true
+        reference_rear_right:
+          type: string
+          format: binary
+          writeOnly: true
+        reference_dashboard:
+          type: string
+          format: binary
+          writeOnly: true
+        reference_front_seats:
+          type: string
+          format: binary
+          writeOnly: true
+        reference_rear_seats:
+          type: string
+          format: binary
+          writeOnly: true
+        reference_trunk:
+          type: string
+          format: binary
+          writeOnly: true
     PatchedVehicleStatusUpdateRequest:
       type: object
       properties:
         status:
-          $ref: '#/components/schemas/Status081Enum'
+          $ref: '#/components/schemas/VehicleStatusEnum'
         reason:
           type: string
           maxLength: 500
+    PaymentCheck:
+      type: object
+      properties:
+        valid:
+          type: boolean
+        message:
+          type: string
+      required:
+      - message
+      - valid
+    PaymentChecksRequestRequest:
+      type: object
+      properties:
+        vehicle_id:
+          type: integer
+          minimum: 1
+        start_at:
+          type: string
+          format: date-time
+        end_at:
+          type: string
+          format: date-time
+        reservation_id:
+          type: integer
+          minimum: 1
+      required:
+      - end_at
+      - start_at
+      - vehicle_id
+    PaymentChecksResponse:
+      type: object
+      properties:
+        account:
+          $ref: '#/components/schemas/PaymentCheck'
+        identity:
+          $ref: '#/components/schemas/PaymentIdentityCheck'
+        license:
+          $ref: '#/components/schemas/PaymentCheck'
+        compatibility:
+          $ref: '#/components/schemas/PaymentCheck'
+        availability:
+          $ref: '#/components/schemas/PaymentCheck'
+      required:
+      - account
+      - availability
+      - compatibility
+      - identity
+      - license
+    PaymentIdentityCheck:
+      type: object
+      properties:
+        valid:
+          type: boolean
+        message:
+          type: string
+        state:
+          $ref: '#/components/schemas/StateEnum'
+      required:
+      - message
+      - valid
+    PhaseEnum:
+      enum:
+      - INITIAL
+      - FINAL
+      type: string
+      description: |-
+        * `INITIAL` - Initial
+        * `FINAL` - Final
     PhotoTypeEnum:
       enum:
       - AVANT
@@ -4154,6 +6996,8 @@ components:
       properties:
         detail:
           type: string
+        code:
+          type: string
       required:
       - detail
     PriceSimulationRequestRequest:
@@ -4161,12 +7005,16 @@ components:
       properties:
         vehicle_id:
           type: integer
+        reservation_id:
+          type: integer
         start_at:
           type: string
           format: date-time
         end_at:
           type: string
           format: date-time
+        insurance_type:
+          $ref: '#/components/schemas/InsuranceTypeEnum'
       required:
       - end_at
       - start_at
@@ -4180,7 +7028,15 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        billed_days:
+          type: integer
         rental_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        insurance_type:
+          type: string
+        insurance_amount:
           type: string
           format: decimal
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
@@ -4195,12 +7051,27 @@ components:
           format: decimal
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
       required:
+      - billed_days
       - deposit_amount
       - duration_hours
+      - insurance_amount
       - insurance_included
+      - insurance_type
       - rental_amount
       - total_amount
       - vehicle_id
+    ProcessingStatusEnum:
+      enum:
+      - PENDING
+      - HELD
+      - FAILED
+      - COMPLETED
+      type: string
+      description: |-
+        * `PENDING` - À traiter
+        * `HELD` - Conservation temporaire
+        * `FAILED` - À reprendre
+        * `COMPLETED` - Traité
     ProfileStatusEnum:
       enum:
       - INCOMPLET
@@ -4215,6 +7086,40 @@ components:
         * `VALIDE` - Valide
         * `REFUSE` - Refuse
         * `EXPIRE` - Expire
+    ReasonEnum:
+      enum:
+      - RESERVATION
+      - RETURN_REVIEW
+      - VEHICLE_ACCESS
+      - DEPOSIT
+      - PAYMENT
+      - REFUND
+      - DISPUTE
+      type: string
+      description: |-
+        * `RESERVATION` - Une réservation ou location est encore ouverte.
+        * `RETURN_REVIEW` - Une restitution est en attente de contrôle.
+        * `VEHICLE_ACCESS` - Un accès véhicule est encore actif.
+        * `DEPOSIT` - Une caution reste à régulariser.
+        * `PAYMENT` - Un paiement reste à régulariser.
+        * `REFUND` - Un remboursement reste à régulariser.
+        * `DISPUTE` - Un litige de paiement reste ouvert.
+    ReasonTypeEnum:
+      enum:
+      - vehicule_accidente
+      - probleme_securite
+      - vehicule_inaccessible
+      - vehicule_non_deplacable
+      - mauvais_vehicule
+      - autre
+      type: string
+      description: |-
+        * `vehicule_accidente` - Vehicule accidente
+        * `probleme_securite` - Probleme de securite
+        * `vehicule_inaccessible` - Vehicule inaccessible
+        * `vehicule_non_deplacable` - Vehicule non deplacable
+        * `mauvais_vehicule` - Mauvais vehicule
+        * `autre` - Autre
     RegisterRequest:
       type: object
       properties:
@@ -4241,12 +7146,22 @@ components:
         phone:
           type: string
           maxLength: 30
+        terms_accepted:
+          type: boolean
+          writeOnly: true
+        terms_version:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 32
       required:
       - email
       - first_name
       - last_name
       - password
       - password_confirm
+      - terms_accepted
+      - terms_version
     RegisterResponse:
       type: object
       properties:
@@ -4263,6 +7178,9 @@ components:
         reason:
           type: string
           minLength: 1
+        confirm_no_refund:
+          type: boolean
+          default: false
       required:
       - reason
     ReservationCancelResponse:
@@ -4273,9 +7191,74 @@ components:
           readOnly: true
         reservation:
           $ref: '#/components/schemas/ReservationListDetail'
+        cancellation_financials:
+          allOf:
+          - $ref: '#/components/schemas/ReservationCancellationFinancials'
+          readOnly: true
       required:
+      - cancellation_financials
       - message
       - reservation
+    ReservationCancellationFinancials:
+      type: object
+      properties:
+        amount_paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        cancellation_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        refundable_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        deposit_release:
+          type: string
+          readOnly: true
+      required:
+      - amount_paid
+      - cancellation_fee
+      - deposit_release
+      - refundable_amount
+    ReservationCancellationPreview:
+      type: object
+      properties:
+        can_cancel:
+          type: boolean
+          readOnly: true
+        no_refund:
+          type: boolean
+          readOnly: true
+        amount_paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        cancellation_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        refundable_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        deposit_release:
+          type: string
+          readOnly: true
+      required:
+      - amount_paid
+      - can_cancel
+      - cancellation_fee
+      - deposit_release
+      - no_refund
+      - refundable_amount
     ReservationCreateRequestRequest:
       type: object
       properties:
@@ -4287,6 +7270,10 @@ components:
         end_at:
           type: string
           format: date-time
+        insurance_type:
+          allOf:
+          - $ref: '#/components/schemas/InsuranceTypeEnum'
+          default: STANDARD
       required:
       - end_at
       - start_at
@@ -4311,17 +7298,49 @@ components:
         end_at:
           type: string
           format: date-time
+        is_daily_rate_booking:
+          type: boolean
+          readOnly: true
         status:
-          $ref: '#/components/schemas/StatusD60Enum'
+          $ref: '#/components/schemas/ReservationStatusEnum'
         rental_amount:
           type: string
           format: decimal
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
           readOnly: true
+        insurance_type:
+          type: string
+          readOnly: true
         deposit_amount:
           type: string
           format: decimal
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        total_amount:
+          type: number
+          format: double
+          readOnly: true
+        invoice_id:
+          type: integer
+          nullable: true
+          readOnly: true
+        invoice_pdf_available:
+          type: boolean
+          readOnly: true
+        actual_pickup_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+        actual_return_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+        unlock_availability:
+          allOf:
+          - $ref: '#/components/schemas/ReservationUnlockAvailability'
+          nullable: true
           readOnly: true
         created_at:
           type: string
@@ -4337,15 +7356,46 @@ components:
           nullable: true
         cancellation_reason:
           type: string
+        cancellation_source:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/CancellationSourceEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
       required:
+      - actual_pickup_at
+      - actual_return_at
       - created_at
       - deposit_amount
       - end_at
       - id
+      - insurance_type
+      - invoice_id
+      - invoice_pdf_available
+      - is_daily_rate_booking
       - reference
       - rental_amount
       - start_at
+      - total_amount
+      - unlock_availability
       - vehicle
+    ReservationDepositReleaseResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          readOnly: true
+        reservation:
+          allOf:
+          - $ref: '#/components/schemas/ReservationManagementDetail'
+          readOnly: true
+        deposit_status:
+          type: string
+          readOnly: true
+      required:
+      - deposit_status
+      - message
+      - reservation
     ReservationDepositRequestRequest:
       type: object
       properties:
@@ -4414,6 +7464,35 @@ components:
       - message
       - reservation
       - stripe_payment_intent_id
+    ReservationDepositSettlement:
+      type: object
+      properties:
+        message:
+          type: string
+        deposit_status:
+          $ref: '#/components/schemas/DepositStatusEnum'
+        deposit_amount:
+          type: string
+        charges_total:
+          type: string
+        captured_amount:
+          type: string
+        released_amount:
+          type: string
+        over_deposit_amount:
+          type: string
+        stripe_payment_intent_id:
+          type: string
+          nullable: true
+      required:
+      - captured_amount
+      - charges_total
+      - deposit_amount
+      - deposit_status
+      - message
+      - over_deposit_amount
+      - released_amount
+      - stripe_payment_intent_id
     ReservationListDetail:
       type: object
       properties:
@@ -4434,17 +7513,49 @@ components:
         end_at:
           type: string
           format: date-time
+        is_daily_rate_booking:
+          type: boolean
+          readOnly: true
         status:
-          $ref: '#/components/schemas/StatusD60Enum'
+          $ref: '#/components/schemas/ReservationStatusEnum'
         rental_amount:
           type: string
           format: decimal
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
           readOnly: true
+        insurance_type:
+          type: string
+          readOnly: true
         deposit_amount:
           type: string
           format: decimal
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        total_amount:
+          type: number
+          format: double
+          readOnly: true
+        invoice_id:
+          type: integer
+          nullable: true
+          readOnly: true
+        invoice_pdf_available:
+          type: boolean
+          readOnly: true
+        actual_pickup_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+        actual_return_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+        unlock_availability:
+          allOf:
+          - $ref: '#/components/schemas/ReservationUnlockAvailability'
+          nullable: true
           readOnly: true
         created_at:
           type: string
@@ -4460,15 +7571,118 @@ components:
           nullable: true
         cancellation_reason:
           type: string
+        cancellation_source:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/CancellationSourceEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
       required:
+      - actual_pickup_at
+      - actual_return_at
       - created_at
       - deposit_amount
       - end_at
       - id
+      - insurance_type
+      - invoice_id
+      - invoice_pdf_available
+      - is_daily_rate_booking
       - reference
       - rental_amount
       - start_at
+      - total_amount
+      - unlock_availability
       - vehicle
+    ReservationManagementAdditionalCharge:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        charge_type:
+          $ref: '#/components/schemas/ChargeTypeEnum'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        justification:
+          type: string
+        status:
+          $ref: '#/components/schemas/ReservationManagementAdditionalChargeStatusEnum'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - charge_type
+      - created_at
+      - id
+      - updated_at
+    ReservationManagementAdditionalChargeStatusEnum:
+      enum:
+      - PROVISOIRE
+      - VALIDEE
+      - ANNULEE
+      type: string
+      description: |-
+        * `PROVISOIRE` - Provisoire
+        * `VALIDEE` - Validee
+        * `ANNULEE` - Annulee
+    ReservationManagementAdditionalChargeWrite:
+      type: object
+      properties:
+        charge_type:
+          $ref: '#/components/schemas/ChargeTypeEnum'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        justification:
+          type: string
+          default: ''
+      required:
+      - amount
+      - charge_type
+    ReservationManagementAdditionalChargeWriteRequest:
+      type: object
+      properties:
+        charge_type:
+          $ref: '#/components/schemas/ChargeTypeEnum'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        justification:
+          type: string
+          default: ''
+      required:
+      - amount
+      - charge_type
+    ReservationManagementAdditionalChargesUpdateRequest:
+      type: object
+      properties:
+        charges:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReservationManagementAdditionalChargeWrite'
+      required:
+      - charges
+    ReservationManagementAdditionalChargesUpdateRequestRequest:
+      type: object
+      properties:
+        charges:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReservationManagementAdditionalChargeWriteRequest'
+      required:
+      - charges
     ReservationManagementClientSummary:
       type: object
       description: Client résumé pour le management - données limitées.
@@ -4505,6 +7719,12 @@ components:
       - last_name
       - phone
       - profile_status
+    ReservationManagementCompleteRequest:
+      type: object
+      properties:
+        confirm_vehicle_available:
+          type: boolean
+          default: true
     ReservationManagementCompleteRequestRequest:
       type: object
       properties:
@@ -4550,7 +7770,13 @@ components:
           type: string
           format: date-time
         status:
-          $ref: '#/components/schemas/StatusD60Enum'
+          $ref: '#/components/schemas/ReservationStatusEnum'
+        cancellation_source:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/CancellationSourceEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
         rental_amount:
           type: string
           format: decimal
@@ -4560,6 +7786,75 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        deposit_status:
+          type: string
+          nullable: true
+          readOnly: true
+        return_charges_editable:
+          type: boolean
+          readOnly: true
+        departure_inspection:
+          allOf:
+          - $ref: '#/components/schemas/ReservationManagementInspection'
+          nullable: true
+          readOnly: true
+        return_inspection:
+          allOf:
+          - $ref: '#/components/schemas/ReservationManagementInspection'
+          nullable: true
+          readOnly: true
+        return_charges_estimate:
+          allOf:
+          - $ref: '#/components/schemas/ReservationReturnChargesEstimate'
+          nullable: true
+          readOnly: true
+        return_delay_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        return_fuel_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        return_charges_confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+        return_charges_confirmed_by:
+          type: integer
+          nullable: true
+        interventions:
+          type: array
+          items:
+            $ref: '#/components/schemas/InterventionManagementResponse'
+          readOnly: true
+        additional_charges:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReservationManagementAdditionalCharge'
+          readOnly: true
+        needs_review:
+          type: boolean
+          readOnly: true
+        previous_reservation:
+          allOf:
+          - $ref: '#/components/schemas/ReservationManagementPrevious'
+          nullable: true
+          readOnly: true
+        vehicle_reference_inspection:
+          allOf:
+          - $ref: '#/components/schemas/ReservationManagementInspection'
+          nullable: true
+          readOnly: true
+        invoice_id:
+          type: integer
+          nullable: true
+          readOnly: true
+        invoice_pdf_available:
+          type: boolean
           readOnly: true
         created_at:
           type: string
@@ -4576,15 +7871,261 @@ components:
         cancellation_reason:
           type: string
       required:
+      - additional_charges
       - client_summary
       - created_at
+      - departure_inspection
+      - deposit_amount
+      - deposit_status
+      - end_at
+      - id
+      - interventions
+      - invoice_id
+      - invoice_pdf_available
+      - needs_review
+      - previous_reservation
+      - reference
+      - rental_amount
+      - return_charges_editable
+      - return_charges_estimate
+      - return_inspection
+      - start_at
+      - vehicle
+      - vehicle_reference_inspection
+    ReservationManagementDetailRequest:
+      type: object
+      description: Réservation en détail pour le management.
+      properties:
+        start_at:
+          type: string
+          format: date-time
+        end_at:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/ReservationStatusEnum'
+        cancellation_source:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/CancellationSourceEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        return_delay_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        return_fuel_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        return_charges_confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+        return_charges_confirmed_by:
+          type: integer
+          nullable: true
+        confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancellation_reason:
+          type: string
+      required:
+      - end_at
+      - start_at
+    ReservationManagementInspection:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        inspection_type:
+          $ref: '#/components/schemas/InspectionTypeEnum'
+        status:
+          $ref: '#/components/schemas/InspectionStatusEnum'
+        mileage:
+          type: integer
+          maximum: 4294967295
+          minimum: 0
+          format: int64
+          nullable: true
+        energy_level_percent:
+          type: integer
+          maximum: 65535
+          minimum: 0
+          nullable: true
+        general_condition:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/GeneralConditionEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        comments:
+          type: string
+        has_critical_issue:
+          type: boolean
+        critical_issue_description:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_by:
+          type: integer
+          nullable: true
+        completed_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/InspectionPhotoRead'
+          readOnly: true
+        damages:
+          type: array
+          items:
+            $ref: '#/components/schemas/InspectionDamageRead'
+          readOnly: true
+      required:
+      - completed_by_name
+      - created_at
+      - damages
+      - id
+      - inspection_type
+      - photos
+      - updated_at
+    ReservationManagementIssueRequestRequest:
+      type: object
+      properties:
+        anomaly_type:
+          $ref: '#/components/schemas/AnomalyTypeEnum'
+        comment:
+          type: string
+          default: ''
+        vehicle_status:
+          $ref: '#/components/schemas/VehicleStatusEnum'
+        evidence_files:
+          type: array
+          items:
+            type: string
+            format: binary
+      required:
+      - anomaly_type
+      - vehicle_status
+    ReservationManagementIssueResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          readOnly: true
+        reservation:
+          allOf:
+          - $ref: '#/components/schemas/ReservationManagementDetail'
+          readOnly: true
+        intervention:
+          allOf:
+          - $ref: '#/components/schemas/InterventionManagementResponse'
+          readOnly: true
+          nullable: true
+      required:
+      - intervention
+      - message
+      - reservation
+    ReservationManagementPrevious:
+      type: object
+      description: |-
+        Etat resume de la reservation precedente du meme vehicule (comparaison manager).
+
+        Reutilise ReservationManagementInspectionSerializer : aucune duplication des
+        photos/dommages, seule une lecture des inspections deja existantes.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+          description: Reference generee automatiquement par le backend.
+        client_summary:
+          allOf:
+          - $ref: '#/components/schemas/ReservationManagementClientSummary'
+          readOnly: true
+        start_at:
+          type: string
+          format: date-time
+        end_at:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/ReservationStatusEnum'
+        rental_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        deposit_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        departure_inspection:
+          allOf:
+          - $ref: '#/components/schemas/ReservationManagementInspection'
+          nullable: true
+          readOnly: true
+        return_inspection:
+          allOf:
+          - $ref: '#/components/schemas/ReservationManagementInspection'
+          nullable: true
+          readOnly: true
+      required:
+      - client_summary
+      - departure_inspection
       - deposit_amount
       - end_at
       - id
       - reference
       - rental_amount
+      - return_inspection
       - start_at
-      - vehicle
+    ReservationManagementSettlementConfirmationRequest:
+      type: object
+      properties:
+        charges:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReservationManagementAdditionalChargeWriteRequest'
+        deposit_id:
+          type: integer
+          minimum: 1
+        deposit_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+      required:
+      - charges
+      - deposit_amount
+      - deposit_id
     ReservationManagementVehicleSummary:
       type: object
       description: Véhicule résumé pour le management.
@@ -4622,6 +8163,20 @@ components:
         doors:
           type: integer
           readOnly: true
+        status:
+          type: string
+          readOnly: true
+        parking_name:
+          type: string
+          readOnly: true
+        parking_space_number:
+          type: string
+          readOnly: true
+        main_photo:
+          allOf:
+          - $ref: '#/components/schemas/VehiclePhotoPublic'
+          nullable: true
+          readOnly: true
       required:
       - brand
       - category
@@ -4629,11 +8184,26 @@ components:
       - doors
       - energy_type
       - id
+      - main_photo
       - model_name
+      - parking_name
+      - parking_space_number
       - registration_plate
       - seats
+      - status
       - transmission
       - year
+    ReservationPaymentIntentRequestRequest:
+      type: object
+      properties:
+        rental_terms_accepted:
+          type: boolean
+          default: false
+        rental_terms_version:
+          type: string
+          minLength: 1
+          default: ''
+          maxLength: 32
     ReservationPaymentIntentResponse:
       type: object
       properties:
@@ -4647,10 +8217,182 @@ components:
       required:
       - client_secret
       - payment_id
+    ReservationReassignRequest:
+      type: object
+      properties:
+        vehicle_id:
+          type: integer
+          minimum: 1
+      required:
+      - vehicle_id
+    ReservationReassignRequestRequest:
+      type: object
+      properties:
+        vehicle_id:
+          type: integer
+          minimum: 1
+      required:
+      - vehicle_id
+    ReservationReplacementVehicle:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        brand:
+          type: string
+          readOnly: true
+        model_name:
+          type: string
+          readOnly: true
+        registration_number:
+          type: string
+          readOnly: true
+        category:
+          type: string
+          readOnly: true
+        category_daily_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        parking_name:
+          type: string
+          readOnly: true
+        parking_space_number:
+          type: string
+          readOnly: true
+        main_photo:
+          allOf:
+          - $ref: '#/components/schemas/VehiclePhotoPublic'
+          nullable: true
+          readOnly: true
+      required:
+      - brand
+      - category
+      - category_daily_rate
+      - id
+      - main_photo
+      - model_name
+      - parking_name
+      - parking_space_number
+      - registration_number
+    ReservationReturnChargesEstimate:
+      type: object
+      properties:
+        delay_seconds:
+          type: number
+          format: double
+        delay_fee:
+          type: string
+        fuel_fee:
+          type: string
+          nullable: true
+      required:
+      - delay_fee
+      - delay_seconds
+      - fuel_fee
+    ReservationReviewDecisionRequestDecisionEnum:
+      enum:
+      - PARK
+      - MAINTENANCE
+      - UNAVAILABLE
+      type: string
+      description: |-
+        * `PARK` - PARK
+        * `MAINTENANCE` - MAINTENANCE
+        * `UNAVAILABLE` - UNAVAILABLE
+    ReservationReviewDecisionRequestRequest:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/ReservationReviewDecisionRequestDecisionEnum'
+      required:
+      - decision
+    ReservationReviewDecisionResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          readOnly: true
+        reservation:
+          allOf:
+          - $ref: '#/components/schemas/ReservationManagementDetail'
+          readOnly: true
+        intervention:
+          allOf:
+          - $ref: '#/components/schemas/InterventionManagementResponse'
+          readOnly: true
+          nullable: true
+      required:
+      - intervention
+      - message
+      - reservation
+    ReservationStatusEnum:
+      enum:
+      - BROUILLON
+      - EN_ATTENTE_CAUTION
+      - EN_ATTENTE_PAIEMENT
+      - CONFIRMEE
+      - REAFFECTATION_REQUIRED
+      - EN_COURS
+      - A_CONTROLER
+      - TERMINEE
+      - NON_UTILISEE
+      - ANNULEE
+      - PAIEMENT_ECHOUE
+      type: string
+      description: |-
+        * `BROUILLON` - Brouillon
+        * `EN_ATTENTE_CAUTION` - En attente caution
+        * `EN_ATTENTE_PAIEMENT` - En attente paiement
+        * `CONFIRMEE` - Confirmee
+        * `REAFFECTATION_REQUIRED` - A reaffecter
+        * `EN_COURS` - En cours
+        * `A_CONTROLER` - A controler
+        * `TERMINEE` - Terminee
+        * `NON_UTILISEE` - Non utilisee
+        * `ANNULEE` - Annulee
+        * `PAIEMENT_ECHOUE` - Paiement echoue
+    ReservationUnavailableCancellationResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          readOnly: true
+        reservation:
+          allOf:
+          - $ref: '#/components/schemas/ReservationManagementDetail'
+          readOnly: true
+        refund_initiated:
+          type: boolean
+          readOnly: true
+      required:
+      - message
+      - refund_initiated
+      - reservation
+    ReservationUnlockAvailability:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+        code:
+          type: string
+          nullable: true
+        message:
+          type: string
+          nullable: true
+      required:
+      - allowed
+      - code
+      - message
     ReservationVehicleSummary:
       type: object
       properties:
         id:
+          type: integer
+          readOnly: true
+        mileage:
           type: integer
           readOnly: true
         brand:
@@ -4680,6 +8422,18 @@ components:
         doors:
           type: integer
           readOnly: true
+        registration_number:
+          type: string
+          readOnly: true
+        parking_name:
+          type: string
+          readOnly: true
+        parking_address:
+          type: string
+          readOnly: true
+        parking_space_number:
+          type: string
+          readOnly: true
       required:
       - brand
       - category
@@ -4687,88 +8441,20 @@ components:
       - doors
       - fuel_type
       - id
+      - mileage
       - model_name
+      - parking_address
+      - parking_name
+      - parking_space_number
+      - registration_number
       - seats
       - transmission
       - year
-    SeverityEnum:
+    StateEnum:
       enum:
-      - MINEUR
-      - MODERE
-      - MAJEUR
-      - CRITIQUE
+      - pending
       type: string
-      description: |-
-        * `MINEUR` - Mineur
-        * `MODERE` - Modere
-        * `MAJEUR` - Majeur
-        * `CRITIQUE` - Critique
-    Status081Enum:
-      enum:
-      - DISPONIBLE
-      - RESERVE
-      - LOUE
-      - A_CONTROLER
-      - MAINTENANCE
-      - NETTOYAGE
-      - ACCIDENTE
-      - INDISPONIBLE
-      type: string
-      description: |-
-        * `DISPONIBLE` - Disponible
-        * `RESERVE` - Reserve
-        * `LOUE` - Loue
-        * `A_CONTROLER` - A controler
-        * `MAINTENANCE` - Maintenance
-        * `NETTOYAGE` - Nettoyage
-        * `ACCIDENTE` - Accidente
-        * `INDISPONIBLE` - Indisponible
-    Status318Enum:
-      enum:
-      - DRAFT
-      - ISSUED
-      - PAID
-      - CANCELLED
-      type: string
-      description: |-
-        * `DRAFT` - Draft
-        * `ISSUED` - Issued
-        * `PAID` - Paid
-        * `CANCELLED` - Cancelled
-    StatusD60Enum:
-      enum:
-      - BROUILLON
-      - EN_ATTENTE_CAUTION
-      - EN_ATTENTE_PAIEMENT
-      - CONFIRMEE
-      - EN_COURS
-      - A_CONTROLER
-      - TERMINEE
-      - ANNULEE
-      - PAIEMENT_ECHOUE
-      type: string
-      description: |-
-        * `BROUILLON` - Brouillon
-        * `EN_ATTENTE_CAUTION` - En attente caution
-        * `EN_ATTENTE_PAIEMENT` - En attente paiement
-        * `CONFIRMEE` - Confirmee
-        * `EN_COURS` - En cours
-        * `A_CONTROLER` - A controler
-        * `TERMINEE` - Terminee
-        * `ANNULEE` - Annulee
-        * `PAIEMENT_ECHOUE` - Paiement echoue
-    StatusF0aEnum:
-      enum:
-      - EN_ATTENTE
-      - VALIDE
-      - REFUSE
-      - EXPIRE
-      type: string
-      description: |-
-        * `EN_ATTENTE` - En attente
-        * `VALIDE` - Valide
-        * `REFUSE` - Refuse
-        * `EXPIRE` - Expire
+      description: '* `pending` - pending'
     StripeWebhookErrorResponse:
       type: object
       properties:
@@ -4783,6 +8469,96 @@ components:
           type: string
       required:
       - message
+    SystemLog:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        user:
+          allOf:
+          - $ref: '#/components/schemas/UserSimple'
+          readOnly: true
+        action:
+          type: string
+          readOnly: true
+        message:
+          type: string
+          readOnly: true
+        level:
+          allOf:
+          - $ref: '#/components/schemas/LevelEnum'
+          readOnly: true
+        ip_address:
+          type: string
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - created_at
+      - id
+      - ip_address
+      - level
+      - message
+      - user
+    TechnicalInspectionSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        phase:
+          $ref: '#/components/schemas/PhaseEnum'
+        mileage:
+          type: integer
+          maximum: 4294967295
+          minimum: 0
+          format: int64
+        energy_level_percent:
+          type: integer
+          maximum: 65535
+          minimum: 0
+        observations:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/TechnicalPhotoSummary'
+          readOnly: true
+      required:
+      - created_at
+      - energy_level_percent
+      - id
+      - mileage
+      - photos
+    TechnicalPhotoSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        file:
+          type: string
+          format: uri
+        caption:
+          type: string
+          maxLength: 255
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - file
+      - id
     TokenRefreshRequestRequest:
       type: object
       properties:
@@ -4796,16 +8572,33 @@ components:
       properties:
         access:
           type: string
+        refresh:
+          type: string
       required:
       - access
-    TypeEnum:
-      enum:
-      - MECANIQUE
-      - NETTOYAGE
-      type: string
-      description: |-
-        * `MECANIQUE` - Mecanique
-        * `NETTOYAGE` - Nettoyage
+      - refresh
+    UserSimple:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+          title: Email address
+        first_name:
+          type: string
+          readOnly: true
+        last_name:
+          type: string
+          readOnly: true
+      required:
+      - email
+      - first_name
+      - id
+      - last_name
     VehicleAccessActionResponse:
       type: object
       properties:
@@ -4838,10 +8631,103 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        minimum_deposit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
       required:
       - daily_rate
       - id
+      - minimum_deposit
       - name
+    VehicleEquipmentCatalogPublic:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        code:
+          type: string
+          maxLength: 80
+          pattern: ^[-a-zA-Z0-9_]+$
+        label:
+          type: string
+          maxLength: 120
+      required:
+      - code
+      - id
+      - label
+    VehicleEquipmentPublic:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        code:
+          type: string
+          maxLength: 80
+          pattern: ^[-a-zA-Z0-9_]+$
+        label:
+          type: string
+          maxLength: 120
+      required:
+      - code
+      - id
+      - label
+    VehicleManagementList:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        brand:
+          type: string
+          readOnly: true
+        model_name:
+          type: string
+          readOnly: true
+        category:
+          type: string
+          readOnly: true
+        registration_number:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        public_status:
+          type: string
+          readOnly: true
+        needs_supervision:
+          type: boolean
+          readOnly: true
+        has_urgent_checkin_anomaly:
+          type: boolean
+          readOnly: true
+        parking_name:
+          type: string
+          readOnly: true
+        parking_space_number:
+          type: string
+          readOnly: true
+        main_photo:
+          allOf:
+          - $ref: '#/components/schemas/VehiclePhotoPublic'
+          nullable: true
+          readOnly: true
+      required:
+      - brand
+      - category
+      - has_urgent_checkin_anomaly
+      - id
+      - is_active
+      - main_photo
+      - model_name
+      - needs_supervision
+      - parking_name
+      - parking_space_number
+      - public_status
+      - registration_number
     VehicleManagementWrite:
       type: object
       properties:
@@ -4888,12 +8774,62 @@ components:
           maximum: 4294967295
           minimum: 0
           format: int64
+        power_hp:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        consumption:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,2}(?:\.\d{0,2})?$
+          nullable: true
+        trunk_volume:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        euro_standard:
+          type: string
+          nullable: true
+          maxLength: 50
+        included_km_per_day:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        extra_km_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          nullable: true
+        minimum_age:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        required_license:
+          type: string
+          nullable: true
+          maxLength: 100
+        recommended_use:
+          type: string
         description:
           type: string
         status:
-          $ref: '#/components/schemas/Status081Enum'
+          allOf:
+          - $ref: '#/components/schemas/VehicleStatusEnum'
+          default: DISPONIBLE
         is_active:
           type: boolean
+        equipment:
+          type: array
+          items:
+            type: integer
       required:
       - brand
       - category
@@ -4905,7 +8841,6 @@ components:
       - parking_space
       - registration_number
       - seats
-      - status
       - transmission
       - year
     VehicleManagementWriteRequest:
@@ -4917,6 +8852,11 @@ components:
           type: integer
         parking_space:
           type: integer
+        category_daily_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          writeOnly: true
         registration_number:
           type: string
           minLength: 1
@@ -4956,12 +8896,109 @@ components:
           maximum: 4294967295
           minimum: 0
           format: int64
+        power_hp:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        consumption:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,2}(?:\.\d{0,2})?$
+          nullable: true
+        trunk_volume:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        euro_standard:
+          type: string
+          nullable: true
+          maxLength: 50
+        included_km_per_day:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        extra_km_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          nullable: true
+        minimum_age:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        required_license:
+          type: string
+          nullable: true
+          maxLength: 100
+        recommended_use:
+          type: string
         description:
           type: string
         status:
-          $ref: '#/components/schemas/Status081Enum'
+          allOf:
+          - $ref: '#/components/schemas/VehicleStatusEnum'
+          default: DISPONIBLE
         is_active:
           type: boolean
+        equipment:
+          type: array
+          items:
+            type: integer
+        initial_energy_level_percent:
+          type: integer
+          maximum: 100
+          minimum: 0
+          writeOnly: true
+        initial_damages:
+          type: string
+          writeOnly: true
+          default: '[]'
+        initial_damage_photos:
+          type: array
+          items:
+            type: string
+            format: binary
+          writeOnly: true
+        reference_front_left:
+          type: string
+          format: binary
+          writeOnly: true
+        reference_front_right:
+          type: string
+          format: binary
+          writeOnly: true
+        reference_rear_left:
+          type: string
+          format: binary
+          writeOnly: true
+        reference_rear_right:
+          type: string
+          format: binary
+          writeOnly: true
+        reference_dashboard:
+          type: string
+          format: binary
+          writeOnly: true
+        reference_front_seats:
+          type: string
+          format: binary
+          writeOnly: true
+        reference_rear_seats:
+          type: string
+          format: binary
+          writeOnly: true
+        reference_trunk:
+          type: string
+          format: binary
+          writeOnly: true
       required:
       - brand
       - category
@@ -4972,7 +9009,6 @@ components:
       - parking_space
       - registration_number
       - seats
-      - status
       - transmission
       - year
     VehiclePhotoCreateRequest:
@@ -5088,6 +9124,50 @@ components:
           maximum: 4294967295
           minimum: 1
           format: int64
+        power_hp:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        consumption:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,2}(?:\.\d{0,2})?$
+          nullable: true
+        trunk_volume:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        euro_standard:
+          type: string
+          nullable: true
+          maxLength: 50
+        included_km_per_day:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        extra_km_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          nullable: true
+        minimum_age:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        required_license:
+          type: string
+          nullable: true
+          maxLength: 100
+        recommended_use:
+          type: string
         description:
           type: string
         public_status:
@@ -5097,6 +9177,11 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        equipment:
+          type: array
+          items:
+            $ref: '#/components/schemas/VehicleEquipmentPublic'
           readOnly: true
         main_photo:
           allOf:
@@ -5126,6 +9211,7 @@ components:
       - category_daily_rate
       - color
       - doors
+      - equipment
       - fuel_type
       - id
       - main_photo
@@ -5138,6 +9224,170 @@ components:
       - seats
       - transmission
       - year
+    VehiclePublicDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        brand:
+          type: string
+          readOnly: true
+        model_name:
+          type: string
+          maxLength: 150
+        category:
+          type: string
+          readOnly: true
+        year:
+          type: integer
+          maximum: 4294967295
+          minimum: 1886
+          format: int64
+        color:
+          type: string
+          maxLength: 60
+        fuel_type:
+          type: string
+          readOnly: true
+        transmission:
+          type: string
+          maxLength: 60
+        seats:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+        doors:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+        power_hp:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        consumption:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,2}(?:\.\d{0,2})?$
+          nullable: true
+        trunk_volume:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        euro_standard:
+          type: string
+          nullable: true
+          maxLength: 50
+        included_km_per_day:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        extra_km_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          nullable: true
+        minimum_age:
+          type: integer
+          maximum: 4294967295
+          minimum: 1
+          format: int64
+          nullable: true
+        required_license:
+          type: string
+          nullable: true
+          maxLength: 100
+        recommended_use:
+          type: string
+        description:
+          type: string
+        public_status:
+          type: string
+          readOnly: true
+        category_daily_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        equipment:
+          type: array
+          items:
+            $ref: '#/components/schemas/VehicleEquipmentPublic'
+          readOnly: true
+        main_photo:
+          allOf:
+          - $ref: '#/components/schemas/VehiclePhotoPublic'
+          nullable: true
+          readOnly: true
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/VehiclePhotoPublic'
+          readOnly: true
+        parking_name:
+          type: string
+          nullable: true
+          readOnly: true
+        parking_address:
+          type: string
+          nullable: true
+          readOnly: true
+        parking_space_number:
+          type: string
+          nullable: true
+          readOnly: true
+        conditions:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+      required:
+      - brand
+      - category
+      - category_daily_rate
+      - color
+      - conditions
+      - doors
+      - equipment
+      - fuel_type
+      - id
+      - main_photo
+      - model_name
+      - parking_address
+      - parking_name
+      - parking_space_number
+      - photos
+      - public_status
+      - seats
+      - transmission
+      - year
+    VehicleStatusEnum:
+      enum:
+      - DISPONIBLE
+      - RESERVE
+      - LOUE
+      - A_CONTROLER
+      - MAINTENANCE
+      - NETTOYAGE
+      - ACCIDENTE
+      - INDISPONIBLE
+      type: string
+      description: |-
+        * `DISPONIBLE` - Disponible
+        * `RESERVE` - Reserve
+        * `LOUE` - Loue
+        * `A_CONTROLER` - A controler
+        * `MAINTENANCE` - Maintenance
+        * `NETTOYAGE` - Nettoyage
+        * `ACCIDENTE` - Accidente
+        * `INDISPONIBLE` - Indisponible
     VerifyEmailRequest:
       type: object
       properties:
