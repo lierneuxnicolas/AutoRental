@@ -10,29 +10,24 @@ import { buildRentalDateTime, getFollowingDate, getMinimumStartDate, getRentalCl
 
 type HighlightCard = {
   title: string
-  description: string
   Icon: ComponentType<{ className?: string }>
 }
 
 const HIGHLIGHT_CARDS: HighlightCard[] = [
   {
     title: 'public.location_100_en_ligne',
-    description: 'public.reservez_payez_et_gerez_votre_location_directement_depuis_votre_espace_personnel',
     Icon: Smartphone,
   },
   {
     title: 'public.deverrouillage_simple',
-    description: 'public.accedez_a_votre_vehicule_depuis_l_application_apres_avoir_realise_l',
     Icon: Unlock,
   },
   {
     title: 'public.paiement_securise',
-    description: 'public.vos_paiements_et_votre_caution_sont_traites_de_maniere_securisee',
     Icon: CreditCard,
   },
   {
     title: 'public.large_choix',
-    description: 'public.choisissez_le_vehicule_adapte_a_vos_besoins_parmi_plusieurs_categories',
     Icon: CarFront,
   },
 ]
@@ -158,20 +153,20 @@ export default function SearchSection() {
       </div>
 
       <div className="grid grid-cols-1 gap-5 md:auto-rows-fr md:grid-cols-2 xl:grid-cols-4">
-        {HIGHLIGHT_CARDS.map(({ title, description, Icon }) => (
+        {HIGHLIGHT_CARDS.map(({ title, Icon }) => (
           <Card
-            key={t(title)}
+            key={title}
             className="h-full rounded-2xl border-slate-200 bg-white shadow-[0_6px_20px_rgba(15,23,42,0.06)]"
+            contentClassName="h-full px-4 py-4"
           >
-            <article aria-labelledby={`highlight-${title}`} className="flex h-full flex-col">
+            <article aria-labelledby={`highlight-${title}`} className="flex h-full flex-col items-center justify-center gap-3 text-center">
               <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-[#2563EB]">
                 <Icon className="h-6 w-6" aria-hidden="true" />
               </span>
 
-              <h3 id={`highlight-${title}`} className="mt-5 text-lg font-semibold text-[#1F2937]">
+              <h3 id={`highlight-${title}`} className="text-lg font-semibold text-[#1F2937]">
                 {t(title)}
               </h3>
-              <p className="mt-2 text-sm leading-6 text-slate-600 md:min-h-[72px]">{t(description)}</p>
             </article>
           </Card>
         ))}

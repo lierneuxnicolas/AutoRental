@@ -1,11 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import { useEffect, useState } from 'react'
+import { useAuth } from '../../hooks/useAuth'
 import Alert from '../../components/feedback/Alert'
 import { ERASURE_CONFIRMATION_KEY } from '../../utils/accountErasureResult'
 import { CallToAction, Hero, PopularVehicles, SearchSection } from '../../components/home'
 
 export default function HomePage() {
   const { t } = useTranslation()
+  const { isAuthenticated, isLoading } = useAuth()
   const [erasureCompleted] = useState(() => window.sessionStorage.getItem(ERASURE_CONFIRMATION_KEY) === '1')
   useEffect(() => {
     if (erasureCompleted) window.sessionStorage.removeItem(ERASURE_CONFIRMATION_KEY)
@@ -21,7 +23,7 @@ export default function HomePage() {
       <Hero />
       <SearchSection />
       <PopularVehicles />
-      <CallToAction />
+      {!isLoading && !isAuthenticated ? <CallToAction /> : null}
     </div>
   )
 }
