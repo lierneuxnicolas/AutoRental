@@ -68,6 +68,7 @@ export default function DocumentUpload({ documentType, existingDocument, onSucce
     reset,
     formState: { errors },
   } = useForm<DocumentUploadValues>({
+    // Zod valide le formulaire avant l’envoi. Django vérifie ensuite le contenu du fichier.
     resolver: zodResolver(documentSchema) as Resolver<DocumentUploadValues>,
     defaultValues: {
       document_type: documentType,

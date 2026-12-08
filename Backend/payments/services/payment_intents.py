@@ -21,6 +21,7 @@ from vehicles.services import AvailabilityValidationError, is_vehicle_available
 from payments.models import Deposit, Payment
 
 ALLOWED_PAYMENT_METHOD_TYPES = ["card", "bancontact"]
+# La version permet de changer de clé d’idempotence si la configuration évolue.
 PAYMENT_INTENT_CONFIGURATION_VERSION = "v2"
 
 

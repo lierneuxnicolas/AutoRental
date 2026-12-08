@@ -36,6 +36,7 @@ export async function closeManagerReturn(
 ) {
   let step = 'Vérification de la réservation impossible.'
   try {
+    // Relit la caution avant d’appliquer les montants validés par le gestionnaire.
     const current = await actions.read()
     if (current.deposit_id !== confirmed.deposit_id
       || current.deposit_status !== confirmed.deposit_status
@@ -49,6 +50,7 @@ export async function closeManagerReturn(
       step = 'Enregistrement des frais impossible.'
       await actions.save(payload)
       step = 'Régularisation de la caution impossible.'
+      // Envoie la référence de la caution pour faire vérifier la confirmation par Django.
       await actions.settle({ ...payload, deposit_id: current.deposit_id, deposit_amount: current.deposit_amount })
     }
     step = 'Clôture ou vérification des factures impossible.'

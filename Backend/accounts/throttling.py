@@ -44,6 +44,7 @@ def _client_ip(request):
         return "unknown"
     trusted = _trusted_networks(settings.AUTH_RATE_LIMIT_TRUSTED_PROXIES)
     forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    # Utilise l’en-tête transmis seulement si la connexion vient d’un proxy de confiance.
     if forwarded and any(peer in network for network in trusted):
         for hop in reversed(forwarded.split(",")):
             address = _parse_ip(hop.strip())
@@ -54,6 +55,7 @@ def _client_ip(request):
     return str(peer)
 
 
+# Redis incrémente le compteur et fixe son expiration dans la même opération.
 _INCREMENT = """
 local count = redis.call('INCR', KEYS[1])
 if count == 1 then

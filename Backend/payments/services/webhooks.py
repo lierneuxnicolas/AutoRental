@@ -815,6 +815,7 @@ def process_stripe_event(event: Any) -> StripeEvent:
 
             stripe_event = StripeEvent.objects.select_for_update().get(stripe_event_id=stripe_event_id)
 
+            # Stripe peut renvoyer le même événement. Un événement déjà traité est ignoré.
             if stripe_event.processed:
                 return stripe_event
 

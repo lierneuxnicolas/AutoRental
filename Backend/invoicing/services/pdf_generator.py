@@ -551,6 +551,7 @@ def build_invoice_pdf(invoice: Invoice) -> bytes:
 def ensure_invoice_pdf(invoice: Invoice) -> Invoice:
 	"""Generate and persist PDF file if missing, then return the invoice."""
 	with transaction.atomic():
+		# Verrouille la facture pour éviter de produire deux PDF en parallèle.
 		invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
 		if invoice.pdf_file:
 			return invoice

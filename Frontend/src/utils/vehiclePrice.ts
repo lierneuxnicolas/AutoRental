@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 
 export function formatVehicleDailyRate(rate: string | number, t?: TFunction, language?: string): string {
+  // Les montants décimaux de l’API peuvent arriver sous forme de texte.
   const amount = typeof rate === 'number' ? rate : Number(rate)
   if (String(rate).trim() === '' || !Number.isFinite(amount)) {
     return t ? t('public.tarif_indisponible') : 'Tarif indisponible'

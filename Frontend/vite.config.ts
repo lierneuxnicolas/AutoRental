@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { configuredMediaOrigins, httpOrigin, LOCAL_BACKEND_URL, PROD_FALLBACK_BACKEND_URL } from './src/config/mediaOrigins.ts'
 
+// La CSP signale les écarts sans bloquer les ressources.
 const header = 'Content-Security-Policy-Report-Only'
 const stripeScripts = ['https://js.stripe.com', 'https://*.js.stripe.com']
 const stripeFrames = [...stripeScripts, 'https://hooks.stripe.com']
@@ -34,6 +35,7 @@ function reportPolicy(apiOrigin: string, mediaOrigins: string[], development: bo
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, import.meta.dirname, 'VITE_')
+  // Ajoute les origines configurées des médias, par exemple celle d’Azure Blob.
   const mediaOrigins = configuredMediaOrigins(env.VITE_MEDIA_ORIGINS)
   const configuredApi = env.VITE_API_BASE_URL?.trim() || ''
   const devPolicy = reportPolicy(httpOrigin(configuredApi, true) ?? LOCAL_BACKEND_URL, mediaOrigins, true)
@@ -51,6 +53,7 @@ export default defineConfig(({ mode }) => {
           const source = resolve(import.meta.dirname, 'public/staticwebapp.config.json')
           const outDir = resolve(import.meta.dirname, options.dir ?? 'dist')
           const config = JSON.parse(readFileSync(source, 'utf8'))
+          // Le build ajoute la CSP à la configuration publiée sur Static Web Apps.
           config.globalHeaders = { ...config.globalHeaders, [header]: prodPolicy }
           mkdirSync(outDir, { recursive: true })
           writeFileSync(resolve(outDir, 'staticwebapp.config.json'), JSON.stringify(config, null, 2) + '\n')

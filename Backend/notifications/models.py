@@ -5,6 +5,8 @@ from django.utils import timezone
 
 
 class Notification(models.Model):
+	"""Message envoyé à un compte et affiché dans ses notifications."""
+
 	class NotificationType(models.TextChoices):
 		ACCOUNT_CREATED = "ACCOUNT_CREATED", "Account created"
 		EMAIL_VERIFIED = "EMAIL_VERIFIED", "Email verified"
@@ -51,6 +53,7 @@ class Notification(models.Model):
 	is_read = models.BooleanField(default=False)
 	created_at = models.DateTimeField(auto_now_add=True)
 	read_at = models.DateTimeField(null=True, blank=True)
+	# Le type et l’identifiant indiquent quel objet a déclenché la notification.
 	related_object_type = models.CharField(max_length=100, null=True, blank=True)
 	related_object_id = models.PositiveBigIntegerField(null=True, blank=True)
 

@@ -28,6 +28,7 @@ const registerSchema = z
     terms_accepted: z.boolean().refine((accepted) => accepted, 'validation.terms'),
     password_confirm: z.string().min(1, 'validation.confirmPassword'),
   })
+  // Associe l’erreur de saisie au champ de confirmation du mot de passe.
   .refine((data) => data.password === data.password_confirm, {
     message: 'validation.passwordMismatch',
     path: ['password_confirm'],

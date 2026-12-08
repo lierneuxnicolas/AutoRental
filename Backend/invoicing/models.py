@@ -12,6 +12,8 @@ INVOICE_NUMBER_MAX_ATTEMPTS = 10
 
 
 class Invoice(models.Model):
+	"""Facture liée à une réservation. Une réservation peut donner lieu à plusieurs factures."""
+
 	class Status(models.TextChoices):
 		DRAFT = "DRAFT", "Draft"
 		ISSUED = "ISSUED", "Issued"
@@ -45,6 +47,7 @@ class Invoice(models.Model):
 	tax_amount = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
 	total_amount = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
 	currency = models.CharField(max_length=3, default="EUR")
+	# On garde les coordonnées utilisées lors de l’émission de la facture.
 	billing_name = models.CharField(max_length=255)
 	billing_address = models.TextField()
 	pdf_file = models.FileField(upload_to="invoices/", null=True, blank=True)
@@ -91,11 +94,13 @@ class Invoice(models.Model):
 			return 1
 
 	def clean(self):
+		"""Vérifie que la facture et la réservation concernent le même client."""
 		super().clean()
 		if self.client_id and self.reservation_id and self.reservation.client_id != self.client_id:
 			raise ValidationError({"client": "Le client de la facture doit correspondre au client de la reservation."})
 
 	def save(self, *args, **kwargs):
+		"""Génère le numéro si besoin. Il ne peut plus changer après création."""
 		if self.pk:
 			original_number = type(self).objects.filter(pk=self.pk).values_list("number", flat=True).first()
 			if original_number and self.number != original_number:

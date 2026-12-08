@@ -128,6 +128,7 @@ class ClientDocumentCreateSerializer(serializers.ModelSerializer):
             if ext in IMAGE_EXTENSIONS and not normalized_type.startswith("image/"):
                 raise serializers.ValidationError("Incoherence entre extension et type MIME.")
 
+        # Vérifie le contenu de l’image en plus de l’extension et du type déclaré.
         if ext in IMAGE_EXTENSIONS:
             try:
                 uploaded_file.seek(0)
@@ -154,6 +155,7 @@ class ClientDocumentCreateSerializer(serializers.ModelSerializer):
 
         _, ext = os.path.splitext(uploaded_file.name or "")
         safe_ext = ext.lower()
+        # Le stockage reçoit un nom généré par le serveur au lieu du nom fourni.
         uploaded_file.name = f"{uuid.uuid4().hex}{safe_ext}"
 
         with transaction.atomic():

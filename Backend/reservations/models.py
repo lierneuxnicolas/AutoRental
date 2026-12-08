@@ -10,6 +10,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 
+# On limite les nouvelles tentatives de création après une erreur d’intégrité.
 REFERENCE_PREFIX = "AR"
 REFERENCE_RANDOM_ALPHABET = string.ascii_uppercase + string.digits
 REFERENCE_RANDOM_LENGTH = 8
@@ -17,6 +18,8 @@ REFERENCE_GENERATION_MAX_ATTEMPTS = 10
 
 
 class Reservation(models.Model):
+	"""Location d’un véhicule par un client sur une période donnée."""
+
 	class CancellationSource(models.TextChoices):
 		CLIENT = "CLIENT", "Client"
 		MANAGER = "GESTIONNAIRE", "Gestionnaire"
@@ -34,15 +37,19 @@ class Reservation(models.Model):
 		EN_ATTENTE_CAUTION = "EN_ATTENTE_CAUTION", "En attente caution"
 		EN_ATTENTE_PAIEMENT = "EN_ATTENTE_PAIEMENT", "En attente paiement"
 		CONFIRMEE = "CONFIRMEE", "Confirmee"
+		# La location est confirmée, mais il faut changer de véhicule.
 		REAFFECTATION_REQUIRED = "REAFFECTATION_REQUIRED", "A reaffecter"
 		EN_COURS = "EN_COURS", "En cours"
+		# Le gestionnaire doit encore vérifier le retour.
 		A_CONTROLER = "A_CONTROLER", "A controler"
 		TERMINEE = "TERMINEE", "Terminee"
+		# Le client n’a pas pris le véhicule.
 		NON_UTILISEE = "NON_UTILISEE", "Non utilisee"
 		ANNULEE = "ANNULEE", "Annulee"
 		PAIEMENT_ECHOUE = "PAIEMENT_ECHOUE", "Paiement echoue"
 
 	REFERENCE_HELP_TEXT = "Reference generee automatiquement par le backend."
+	# Temps pendant lequel un brouillon récent peut retenir le créneau.
 	DRAFT_HOLD_MINUTES = 15
 	ACTIVE_BOOKING_STATUSES = {
 		Status.EN_ATTENTE_CAUTION,
@@ -73,6 +80,7 @@ class Reservation(models.Model):
 		# Includes drafts auto-cancelled for non-payment: they were never confirmed.
 		return Q(status__in=cls.UNLISTED_STATUSES) | Q(status=cls.Status.ANNULEE, confirmed_at__isnull=True)
 
+	# PROTECT empêche de supprimer un client ou un véhicule lié à une réservation.
 	client = models.ForeignKey(
 		"accounts.ClientProfile",
 		on_delete=models.PROTECT,
@@ -91,6 +99,7 @@ class Reservation(models.Model):
 	)
 	start_at = models.DateTimeField()
 	end_at = models.DateTimeField()
+	# Les anciennes réservations peuvent encore être tarifées à l’heure.
 	is_daily_rate_booking = models.BooleanField(default=False)
 	status = models.CharField(max_length=24, choices=Status.choices, default=Status.BROUILLON)
 	rental_amount = models.DecimalField(
@@ -110,6 +119,7 @@ class Reservation(models.Model):
 	)
 	confirmed_at = models.DateTimeField(null=True, blank=True)
 	cancelled_at = models.DateTimeField(null=True, blank=True)
+	# On garde la date d’acceptation et la version des conditions de location.
 	rental_terms_accepted_at = models.DateTimeField(null=True, blank=True, editable=False)
 	rental_terms_version = models.CharField(max_length=32, blank=True, editable=False)
 	cancellation_reason = models.TextField(blank=True)
@@ -182,6 +192,7 @@ class Reservation(models.Model):
 		return self.end_at - self.start_at
 
 	def clean(self):
+		"""Vérifie les dates, les montants et les informations attendues selon le statut."""
 		super().clean()
 
 		if self.end_at and self.start_at and self.end_at <= self.start_at:
@@ -218,6 +229,7 @@ class Reservation(models.Model):
 			)
 
 	def save(self, *args, **kwargs):
+		"""Crée la référence à la première sauvegarde. Elle ne change ensuite plus."""
 		if self.pk:
 			original_reference = type(self).objects.filter(pk=self.pk).values_list("reference", flat=True).first()
 			if original_reference and self.reference != original_reference:
@@ -241,6 +253,8 @@ class Reservation(models.Model):
 
 
 class ReservationAdditionalCharge(models.Model):
+	"""Frais facturé au retour d’une location."""
+
 	class ChargeType(models.TextChoices):
 		RETARD = "RETARD", "Retard"
 		CARBURANT = "CARBURANT", "Carburant"
@@ -278,6 +292,8 @@ class ReservationAdditionalCharge(models.Model):
 			models.Index(fields=["reservation", "status"], name="add_charge_resa_status_idx"),
 			models.Index(fields=["reservation", "charge_type"], name="add_charge_resa_type_idx"),
 		]
+		# MySQL n’impose pas un seul frais provisoire par type.
+		# Pour éviter les doublons, les services verrouillent la ligne de la réservation.
 		constraints = [
 			models.CheckConstraint(
 				condition=Q(amount__gte=0),
@@ -291,6 +307,7 @@ class ReservationAdditionalCharge(models.Model):
 		]
 
 	def clean(self):
+		"""Exige un motif si le montant est supérieur à zéro."""
 		super().clean()
 		if self.amount is not None and self.amount < 0:
 			raise ValidationError({"amount": "Le montant ne peut pas etre negatif."})

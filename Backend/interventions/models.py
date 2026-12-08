@@ -8,6 +8,8 @@ from django.db.models import Q
 
 
 class Intervention(models.Model):
+	"""Travail de mécanique ou de nettoyage. Il peut être lié à une réservation."""
+
 	class Decision(models.TextChoices):
 		RETURN_TO_PARK = "RETURN_TO_PARK", "Remis au parc"
 		MARK_UNAVAILABLE = "MARK_UNAVAILABLE", "Rendu indisponible"
@@ -38,6 +40,7 @@ class Intervention(models.Model):
 		on_delete=models.PROTECT,
 		related_name="interventions",
 	)
+	# Une intervention peut exister avant qu’un agent lui soit affecté.
 	assigned_to = models.ForeignKey(
 		settings.AUTH_USER_MODEL,
 		on_delete=models.SET_NULL,
@@ -115,6 +118,7 @@ class Intervention(models.Model):
 		]
 
 	def clean(self):
+		"""Vérifie les rôles et exige un début et une fin pour le créneau prévu."""
 		super().clean()
 
 		if self.created_by_id:
@@ -144,12 +148,15 @@ class Intervention(models.Model):
 
 
 class InterventionWorkPeriod(models.Model):
+	"""Temps travaillé entre un démarrage ou une reprise et le prochain arrêt."""
+
 	intervention = models.ForeignKey(
 		Intervention,
 		on_delete=models.CASCADE,
 		related_name="work_periods",
 	)
 	started_at = models.DateTimeField()
+	# Sans heure de fin, la période est encore ouverte.
 	ended_at = models.DateTimeField(null=True, blank=True)
 	created_at = models.DateTimeField(auto_now_add=True)
 
@@ -158,6 +165,8 @@ class InterventionWorkPeriod(models.Model):
 		indexes = [
 			models.Index(fields=["intervention", "started_at"], name="interv_work_period_start_idx"),
 		]
+		# MySQL n’impose pas une seule période ouverte.
+		# Pour éviter les doublons, le service verrouille la ligne de l’intervention.
 		constraints = [
 			models.CheckConstraint(
 				condition=Q(ended_at__isnull=True) | Q(ended_at__gte=models.F("started_at")),
@@ -175,6 +184,8 @@ class InterventionWorkPeriod(models.Model):
 
 
 class TechnicalInspection(models.Model):
+	"""État du véhicule avant ou après une intervention."""
+
 	class Phase(models.TextChoices):
 		INITIAL = "INITIAL", "Initial"
 		FINAL = "FINAL", "Final"
@@ -240,7 +251,11 @@ class TechnicalPhoto(models.Model):
 
 
 class VehicleAccess(models.Model):
+	"""Autorisation temporaire de verrouiller ou déverrouiller le véhicule. Une seule par réservation."""
+
 	class Status(models.TextChoices):
+		"""État de l’autorisation. LockState indique la position de la serrure."""
+
 		PENDING = "PENDING", "Pending"
 		ACTIVE = "ACTIVE", "Active"
 		REVOKED = "REVOKED", "Revoked"
@@ -260,6 +275,7 @@ class VehicleAccess(models.Model):
 		on_delete=models.PROTECT,
 		related_name="access_records",
 	)
+	# L’accès pointe vers le compte. La réservation pointe vers le dossier client.
 	client = models.ForeignKey(
 		settings.AUTH_USER_MODEL,
 		on_delete=models.PROTECT,
@@ -288,6 +304,7 @@ class VehicleAccess(models.Model):
 		]
 
 	def clean(self):
+		"""Vérifie les horaires, le véhicule et le titulaire de l’accès."""
 		super().clean()
 
 		if self.valid_from and self.valid_until and self.valid_until <= self.valid_from:
@@ -314,6 +331,8 @@ class VehicleAccess(models.Model):
 
 
 class LockingLog(models.Model):
+	"""Trace les commandes de verrouillage et les changements d’autorisation."""
+
 	class Action(models.TextChoices):
 		UNLOCK = "UNLOCK", "Unlock"
 		LOCK = "LOCK", "Lock"

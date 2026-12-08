@@ -24,6 +24,7 @@ export async function finalizeReturnAndRead(
   }
 
   try {
+    // Relit l’état du véhicule côté serveur, même si la réponse au verrouillage a été perdue.
     return { kind: 'verified', reservation: await read(), submissionError }
   } catch (verificationError) {
     return { kind: 'unverified', submissionError, verificationError }

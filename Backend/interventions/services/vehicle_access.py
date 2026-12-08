@@ -584,6 +584,7 @@ def _lock_vehicle_internal(
                 final_lock=final_lock,
             )
 
+            # Si le véhicule est déjà verrouillé, garde l’heure du dernier verrouillage réussi.
             locked_at = vehicle_access_locked.last_locked_at
             if vehicle_access_locked.lock_state != VehicleAccess.LockState.LOCKED:
                 locked_at = timezone.now()
@@ -739,6 +740,7 @@ def unlock_vehicle(
                     return
                 _send_reservation_started_email(reservation=reservation_locked)
 
+            # Prévient le client seulement si le déverrouillage est enregistré.
             transaction.on_commit(_notify_and_send_started_email_once)
 
             return {

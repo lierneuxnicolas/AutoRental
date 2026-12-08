@@ -405,6 +405,7 @@ def complete_return_inspection(
         vehicle_locked.status = Vehicle.Status.DISPONIBLE
         vehicle_locked.save(update_fields=["status", "mileage", "updated_at"])
 
+        # La caution reste à vérifier jusqu’à la décision du gestionnaire.
         mark_authorized_deposit_for_verification(reservation=reservation_locked)
 
         client_notification_message = (

@@ -41,6 +41,8 @@ class Brand(models.Model):
 
 
 class VehicleCategory(models.Model):
+	"""Regroupe les véhicules qui partagent les mêmes paramètres tarifaires."""
+
 	name = models.CharField(max_length=120, unique=True)
 	description = models.TextField(blank=True)
 	daily_rate = models.DecimalField(
@@ -105,6 +107,8 @@ class VehicleCategory(models.Model):
 
 
 class Parking(models.Model):
+	"""Site de stationnement qui regroupe plusieurs places."""
+
 	name = models.CharField(max_length=150, unique=True)
 	address = models.TextField()
 	latitude = models.DecimalField(
@@ -163,6 +167,8 @@ class Parking(models.Model):
 
 
 class ParkingSpace(models.Model):
+	"""Place dont le numéro est unique dans son parking."""
+
 	parking = models.ForeignKey(Parking, on_delete=models.CASCADE, related_name="spaces")
 	number = models.CharField(max_length=50)
 	is_active = models.BooleanField(default=True)
@@ -224,6 +230,8 @@ class VehicleEquipment(models.Model):
 
 
 class Vehicle(models.Model):
+	"""Véhicule du parc et informations utilisées pour sa location."""
+
 	class Status(models.TextChoices):
 		DISPONIBLE = "DISPONIBLE", "Disponible"
 		RESERVE = "RESERVE", "Reserve"
@@ -237,6 +245,7 @@ class Vehicle(models.Model):
 	brand = models.ForeignKey(Brand, on_delete=models.PROTECT, related_name="vehicles")
 	category = models.ForeignKey(VehicleCategory, on_delete=models.PROTECT, related_name="vehicles")
 	equipment = models.ManyToManyField(VehicleEquipment, blank=True, related_name="vehicles")
+	# Une place ne peut être attribuée qu’à un seul véhicule.
 	parking_space = models.OneToOneField(
 		ParkingSpace,
 		on_delete=models.PROTECT,
@@ -270,6 +279,7 @@ class Vehicle(models.Model):
 		help_text="Signale que le statut A_CONTROLER provient d'une anomalie GRAVE relevee au check-in client.",
 	)
 	description = models.TextField(blank=True)
+	# Un véhicule retiré du parc garde son dernier statut.
 	is_active = models.BooleanField(default=True)
 	created_at = models.DateTimeField(auto_now_add=True)
 	updated_at = models.DateTimeField(auto_now=True)
@@ -289,6 +299,7 @@ class Vehicle(models.Model):
 		]
 
 	def clean(self):
+		"""Nettoie les libellés et vérifie l’année, la place et le parking."""
 		super().clean()
 
 		if self.registration_number:
@@ -360,6 +371,7 @@ class VehiclePhoto(models.Model):
 			self.caption = _normalize_spaces(self.caption)
 
 	def save(self, *args, **kwargs):
+		"""Retire le statut principal aux autres photos si celle-ci est principale."""
 		self.full_clean()
 
 		with transaction.atomic():

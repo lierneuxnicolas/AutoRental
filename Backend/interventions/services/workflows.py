@@ -248,6 +248,7 @@ def pause_assigned_intervention(*, intervention):
 
         locked.status = Intervention.Status.EN_PAUSE
         locked.save(update_fields=["status", "updated_at"])
+        # La pause ferme la période de travail sans terminer l’intervention.
         _close_open_work_period(intervention=locked, ended_at=timezone.now())
 
     notify_overrun_reservation_conflicts(intervention=locked)

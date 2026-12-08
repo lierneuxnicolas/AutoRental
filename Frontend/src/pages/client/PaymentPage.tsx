@@ -246,6 +246,7 @@ export default function PaymentPage() {
 
   const preparePaymentMutation = useMutation({
     mutationFn: async () => {
+      // Demande la préautorisation de la caution avant de préparer le paiement.
       const depositResult = await depositMutation.mutateAsync()
       const normalizedDepositStatus = depositResult.deposit_status.toUpperCase()
 

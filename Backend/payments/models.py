@@ -7,6 +7,8 @@ from django.db.models.functions import Upper
 
 
 class Payment(models.Model):
+	"""Tentative de paiement de la location. Il peut y en avoir plusieurs par réservation."""
+
 	class Provider(models.TextChoices):
 		STRIPE = "STRIPE", "Stripe"
 
@@ -54,11 +56,15 @@ class Payment(models.Model):
 
 
 class Deposit(models.Model):
+	"""Caution suivie séparément du prix de la location."""
+
 	class Mode(models.TextChoices):
 		SIMULATED = "SIMULATED", "Simulated"
 		STRIPE_TEST = "STRIPE_TEST", "Stripe test"
 
 	class Status(models.TextChoices):
+		"""AUTORISEE signifie que les fonds sont bloqués. CAPTUREE indique un prélèvement."""
+
 		CREE = "CREE", "Cree"
 		EN_ATTENTE = "EN_ATTENTE", "En attente"
 		AUTORISEE = "AUTORISEE", "Autorisee"
@@ -112,6 +118,9 @@ class Deposit(models.Model):
 
 
 class StripeEvent(models.Model):
+	"""Webhook Stripe conservé avec le résultat de son traitement."""
+
+	# L’identifiant unique sert à reconnaître une nouvelle livraison du même événement.
 	stripe_event_id = models.CharField(max_length=255, unique=True)
 	event_type = models.CharField(max_length=255, db_index=True)
 	api_version = models.CharField(max_length=50, null=True, blank=True)
@@ -135,6 +144,8 @@ class StripeEvent(models.Model):
 
 
 class Refund(models.Model):
+	"""Remboursement total ou partiel d’un paiement."""
+
 	class Status(models.TextChoices):
 		DEMANDE = "DEMANDE", "Demande"
 		EN_COURS = "EN_COURS", "En cours"

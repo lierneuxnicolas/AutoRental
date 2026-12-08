@@ -153,12 +153,14 @@ def calculate_deposit_settlement(*, reservation: Reservation) -> DepositSettleme
 		if amount and amount > 0:
 			charges_total += amount
 
+	# Utilise les anciens montants seulement en l’absence de frais provisoires.
 	if not has_provisional_rows and reservation.return_charges_confirmed_at is not None:
 		for legacy_amount in (reservation.return_delay_fee, reservation.return_fuel_fee):
 			if legacy_amount and legacy_amount > 0:
 				charges_total += _as_decimal(legacy_amount)
 
 	charges_total = charges_total.quantize(TWO_DECIMAL_PLACES)
+	# Plafonne la retenue à la caution et garde le dépassement à part.
 	retained_amount = min(charges_total, deposit_amount)
 	amount_to_release = deposit_amount - retained_amount
 	over_deposit_amount = max(charges_total - deposit_amount, Decimal("0.00"))

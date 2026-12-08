@@ -258,6 +258,7 @@ def create_draft_reservation(
         _ensure_vehicle_bookable(vehicle=locked_vehicle)
         _ensure_vehicle_compatible(client=client, vehicle=locked_vehicle)
 
+        # Réutilise le même brouillon si le client relance sa demande.
         existing_draft = _find_identical_draft(
             client=client,
             vehicle=locked_vehicle,
@@ -267,6 +268,7 @@ def create_draft_reservation(
         if existing_draft is not None:
             return existing_draft
 
+        # Revérifie le créneau avec le véhicule verrouillé pour éviter une double réservation.
         if not is_vehicle_available(vehicle=locked_vehicle, start=normalized_start_at, end=normalized_end_at):
             _raise_reservation_creation_error(
                 "VEHICLE_UNAVAILABLE",

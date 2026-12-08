@@ -37,6 +37,7 @@ api.interceptors.request.use(async (config: SessionRequest) => {
   if (typeof window === 'undefined') return config
 
   const headers = config.headers ?? new AxiosHeaders()
+  // Laisse le navigateur définir l’en-tête multipart et le séparateur des champs.
   if (typeof FormData !== 'undefined' && config.data instanceof FormData) headers.delete('Content-Type')
   if (!isSessionEndpoint(config.url)) {
     const requestedVersion = config._sessionVersion === undefined
@@ -56,6 +57,7 @@ api.interceptors.request.use(async (config: SessionRequest) => {
   return config
 })
 
+// Les requêtes du même onglet partagent le renouvellement en cours.
 let pendingRefresh: { version: string | null; promise: Promise<void> } | undefined
 
 function refreshOnce(version: string | null, usedAccess: string | undefined) {
@@ -63,6 +65,7 @@ function refreshOnce(version: string | null, usedAccess: string | undefined) {
   const promise = withSessionLock(async () => {
     const session = readSession()
     if (session.version !== version || !session.access) throw new CanceledError('Session modifiée')
+    // Si le jeton a déjà changé, on évite un second renouvellement.
     if (usedAccess !== 'Bearer ' + session.access) return
     if (!session.refresh) {
       clearSession()
@@ -86,6 +89,7 @@ function refreshOnce(version: string | null, usedAccess: string | undefined) {
 api.interceptors.response.use(
   (response) => {
     const version = (response.config as SessionRequest)._sessionVersion
+    // Ignore une réponse lancée avant un changement de session.
     if (version !== undefined && readSession().version !== version) throw new CanceledError('Session modifiée')
     return response
   },

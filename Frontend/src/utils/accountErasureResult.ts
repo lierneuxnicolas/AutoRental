@@ -9,6 +9,7 @@ interface ErasureResult {
 export const ERASURE_CONFIRMATION_KEY = 'getacar:account-erasure-completed'
 
 export function accountErasureOutcome(result: ErasureResult) {
+  // Confirme l’effacement seulement si Django indique que le traitement est terminé.
   if (result.httpStatus === 200 && result.status === 'CLOSED' && result.processing_status === 'COMPLETED') {
     return { completed: true, message: '' }
   }
@@ -34,6 +35,7 @@ export function accountErasureErrorMessage(status?: number, detail?: string, net
     case 429: return 'Trop de tentatives. Patientez avant de réessayer.'
     case 503: return detail || 'Le service de suppression est temporairement indisponible.'
     default:
+      // Un délai dépassé ne permet pas de savoir si le serveur a traité la demande.
       if (networkCode === 'ECONNABORTED' || networkCode === 'ETIMEDOUT') {
         return 'Le serveur n’a pas répondu à temps. Le résultat de la demande reste inconnu.'
       }

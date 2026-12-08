@@ -115,6 +115,7 @@ def request_account_erasure(*, user_id, password):
             request.save()
         return request
 
+    # Ferme le compte sans effacer son historique de location.
     user.account_closed_at = timezone.now()
     user.is_active = False
     # Also invalidates the password fingerprints in access JWTs and Django sessions.

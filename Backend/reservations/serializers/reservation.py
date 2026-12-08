@@ -57,6 +57,7 @@ class ReservationCreateRequestSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         try:
+            # Réutilise les règles de créneau du service de disponibilité.
             validate_daily_rental_period(start=attrs["start_at"], end=attrs["end_at"])
         except AvailabilityValidationError as exc:
             field = "start_at" if exc.code in {"START_IN_PAST", "START_NOT_AT_FIXED_HOUR"} else "end_at"

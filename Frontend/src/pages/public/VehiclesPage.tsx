@@ -264,6 +264,7 @@ export default function VehiclesPage() {
         let hasNextPage = true
 
         while (hasNextPage) {
+          // Demande à Django les véhicules disponibles pour la période choisie.
           const payload = await getAvailableVehicles({ start, end, page })
 
           payload.results.forEach((vehicle) => {

@@ -6,6 +6,8 @@ from django.utils.translation import gettext_lazy as _
 
 
 class Role(models.Model):
+	"""Plusieurs comptes peuvent partager ce rôle. Tant qu’il est utilisé, il ne peut pas être supprimé."""
+
 	class Code(models.TextChoices):
 		CLIENT = "CLIENT", "Client"
 		GESTIONNAIRE_COMPTABLE = "GESTIONNAIRE_COMPTABLE", "Gestionnaire comptable"
@@ -60,6 +62,8 @@ class UserManager(BaseUserManager):
 
 
 class User(AbstractUser):
+	"""Compte de connexion. Les données de location sont dans ClientProfile."""
+
 	username = None
 	email = models.EmailField(_("email address"), unique=True)
 	first_name = models.CharField(max_length=150)
@@ -73,10 +77,12 @@ class User(AbstractUser):
 		blank=True,
 	)
 	email_verified = models.BooleanField(default=False)
+	# On garde la date et la version des conditions acceptées à l’inscription.
 	terms_accepted_at = models.DateTimeField(null=True, blank=True, editable=False)
 	terms_version = models.CharField(max_length=32, blank=True, editable=False)
 	is_active = models.BooleanField(default=True)
 	date_joined = models.DateTimeField(auto_now_add=True)
+	# La clôture désactive le compte et conserve ses liens avec les locations et paiements.
 	account_closed_at = models.DateTimeField(null=True, blank=True, editable=False)
 
 	# Keep distinct reverse names while AUTH_USER_MODEL is not switched yet.
@@ -107,6 +113,7 @@ class User(AbstractUser):
 
 	class Meta:
 		ordering = ["-date_joined", "id"]
+		# La base refuse de réactiver un compte clôturé.
 		constraints = [
 			models.CheckConstraint(
 				condition=models.Q(account_closed_at__isnull=True) | models.Q(is_active=False),
@@ -124,6 +131,8 @@ class User(AbstractUser):
 
 
 class AccountErasureRequest(models.Model):
+	"""Suit la fermeture du compte et l’effacement des données, qui peut avoir lieu plus tard."""
+
 	class Status(models.TextChoices):
 		PENDING = "PENDING", "En attente"
 		CLOSED = "CLOSED", "Compte clôturé"
@@ -143,6 +152,7 @@ class AccountErasureRequest(models.Model):
 		FAILED = "FAILED", "À reprendre"
 		COMPLETED = "COMPLETED", "Traité"
 
+	# Une demande par compte. PROTECT empêche de supprimer le compte qui lui est lié.
 	user = models.OneToOneField(User, on_delete=models.PROTECT, related_name="erasure_request")
 	requested_at = models.DateTimeField(auto_now_add=True)
 	status = models.CharField(max_length=12, choices=Status, default=Status.PENDING)
@@ -150,10 +160,15 @@ class AccountErasureRequest(models.Model):
 	processing_status = models.CharField(max_length=12, choices=ProcessingStatus, default=ProcessingStatus.PENDING)
 	processed_at = models.DateTimeField(null=True, blank=True)
 	processing_error = models.CharField(max_length=30, blank=True)
+	# Un litige ou une obligation de conservation peut retarder l’effacement.
+	# Le service retire les justificatifs et remplace l’adresse e-mail par une adresse technique.
 	retention_hold = models.BooleanField(default=False, help_text="Conservation temporaire pour litige ou obligation légale documentée.")
 
 
 class ClientProfile(models.Model):
+	"""Dossier de location et de vérification du client."""
+
+	# Le minimum sert à autoriser la location. Le maximum limite l’âge déclaré.
 	MINIMUM_AGE_YEARS = 21
 	MAXIMUM_AGE_YEARS = 90
 
@@ -165,6 +180,7 @@ class ClientProfile(models.Model):
 		EXPIRE = "EXPIRE", "Expire"
 
 	user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="client_profile")
+	# Le client saisit cette date. La pièce d’identité permet de la vérifier séparément.
 	date_of_birth = models.DateField(null=True, blank=True)
 	address = models.TextField(blank=True)
 	profile_status = models.CharField(
@@ -194,6 +210,7 @@ class ClientProfile(models.Model):
 
 	@classmethod
 	def validate_date_of_birth_value(cls, date_of_birth, *, reference_date=None):
+		"""Refuse les dates futures et les âges au-dessus du maximum."""
 		if not date_of_birth:
 			return
 
@@ -226,6 +243,8 @@ class ClientProfile(models.Model):
 
 
 class ClientDocument(models.Model):
+	"""Justificatif déposé par un client. On garde les anciennes versions."""
+
 	class DocumentType(models.TextChoices):
 		CARTE_IDENTITE = "CARTE_IDENTITE", "Carte d'identite"
 		PERMIS_CONDUIRE = "PERMIS_CONDUIRE", "Permis de conduire"
@@ -309,6 +328,7 @@ class ClientDocument(models.Model):
 		]
 
 	def clean(self):
+		"""Vérifie les dates et réserve la validation au gestionnaire-comptable."""
 		super().clean()
 		today = timezone.localdate()
 		if self.expiration_date and self.expiration_date < today:
@@ -326,6 +346,7 @@ class ClientDocument(models.Model):
 			)
 
 	def save(self, *args, **kwargs):
+		"""Désactive les autres justificatifs du même type dans la même transaction."""
 		with transaction.atomic():
 			if self.is_active and self.client_id and self.document_type:
 				active_qs = (
@@ -347,6 +368,8 @@ class ClientDocument(models.Model):
 
 
 class DocumentVerificationChange(models.Model):
+	"""Garde une trace des changements apportés à un justificatif et de leur auteur."""
+
 	document = models.ForeignKey(ClientDocument, on_delete=models.PROTECT, related_name="verification_changes")
 	manager = models.ForeignKey(User, on_delete=models.PROTECT, related_name="document_verification_changes")
 	changes = models.JSONField()

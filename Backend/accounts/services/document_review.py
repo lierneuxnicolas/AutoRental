@@ -133,6 +133,7 @@ def validate_document(
                 raise ValueError(str(exc)) from exc
             set_value(profile.user, "first_name", first_name)
             set_value(profile.user, "last_name", last_name)
+            # La date vérifiée devient aussi celle du profil. Les deux valeurs restent alignées.
             set_value(profile, "date_of_birth", verified_date_of_birth)
             set_value(locked_document, "verified_date_of_birth", verified_date_of_birth)
 

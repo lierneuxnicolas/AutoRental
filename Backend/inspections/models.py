@@ -4,7 +4,11 @@ from django.db.models import Q
 
 
 class Inspection(models.Model):
+	"""État des lieux du véhicule. Il sert de référence ou accompagne le départ et le retour."""
+
 	class Type(models.TextChoices):
+		"""La référence dépend du véhicule. Les constats de départ et de retour dépendent de la réservation."""
+
 		REFERENCE = "REFERENCE", "Reference vehicule"
 		INITIAL = "INITIAL", "Initial"
 		FINAL = "FINAL", "Final"
@@ -63,6 +67,7 @@ class Inspection(models.Model):
 			models.Index(fields=["status"], name="insp_status_idx"),
 			models.Index(fields=["inspection_type"], name="insp_type_idx"),
 		]
+		# Une référence par véhicule, un constat de départ et un de retour par réservation.
 		constraints = [
 			models.UniqueConstraint(
 				fields=["reservation", "inspection_type"],
@@ -132,6 +137,7 @@ class InspectionPhoto(models.Model):
 		indexes = [
 			models.Index(fields=["inspection", "photo_type"], name="insp_photo_type_idx"),
 		]
+		# La position permet de ranger plusieurs photos d’intérieur ou de dégâts.
 		constraints = [
 			models.CheckConstraint(
 				condition=Q(position__gte=0),
@@ -152,6 +158,8 @@ class InspectionPhoto(models.Model):
 
 
 class Damage(models.Model):
+	"""Anomalie relevée pendant un état des lieux."""
+
 	class Severity(models.TextChoices):
 		MINEUR = "MINEUR", "Mineur"
 		MODERE = "MODERE", "Modere"
@@ -182,6 +190,7 @@ class Damage(models.Model):
 		on_delete=models.PROTECT,
 		related_name="reported_damages",
 	)
+	# Une photo peut servir de preuve pour plusieurs anomalies.
 	evidence_photos = models.ManyToManyField(
 		InspectionPhoto,
 		blank=True,

@@ -57,6 +57,7 @@ class StripeWebhookView(APIView):
 			return Response({"detail": "Webhook Stripe indisponible."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 		try:
+			# Vérifie la signature avec le corps reçu avant de traiter l’événement Stripe.
 			event = stripe.Webhook.construct_event(payload, signature, webhook_secret)
 		except ValueError:
 			return Response({"detail": "Payload invalide."}, status=status.HTTP_400_BAD_REQUEST)

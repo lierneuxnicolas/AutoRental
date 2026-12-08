@@ -11,6 +11,7 @@ from vehicles.services.availability import validate_availability_period
 
 DECIMAL_QUANTIZER = Decimal("0.01")
 HOURS_PER_DAY = Decimal(24)
+# La caution fixe est séparée du prix de la location.
 FIXED_DEPOSIT_AMOUNT = Decimal("500.00")
 INSURANCE_STANDARD = "STANDARD"
 INSURANCE_COMPLEMENTARY = "COMPLEMENTAIRE"
@@ -123,6 +124,7 @@ def calculate_price_simulation(
         duration_hours = _to_decimal(period["duration_hours"])
         local_start = timezone.localtime(period["start"]) if timezone.is_aware(period["start"]) else period["start"]
         local_end = timezone.localtime(period["end"]) if timezone.is_aware(period["end"]) else period["end"]
+        # Compte les jours du calendrier même lors d’un changement d’heure.
         billed_days = (local_end.date() - local_start.date()).days
         if billed_days < 1:
             _raise_pricing_error("DURATION_TOO_SHORT", "La duree minimale de location est d'une journee.")
@@ -179,6 +181,7 @@ def calculate_price_simulation(
             "Aucun tarif exploitable n'est configure pour cette categorie.",
         )
 
+    # L’assurance se calcule par jour, même si la location est facturée à l’heure.
     insurance_daily_rate = INSURANCE_DAILY_RATES[normalized_insurance]
     insurance_amount = _quantize_amount(insurance_daily_rate * Decimal(billed_days))
     total_amount = _quantize_amount(rental_amount + insurance_amount)

@@ -3,6 +3,7 @@ import os
 from .base import *  # noqa: F401,F403
 
 DEBUG = False
+# Redis partage le compteur de tentatives de connexion entre les instances. Sans Redis, la connexion renvoie une erreur 503.
 AUTH_RATE_LIMIT_REQUIRE_SHARED = True
 
 
@@ -46,12 +47,14 @@ if not CSRF_TRUSTED_ORIGINS:
     CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS.copy()
 CSRF_TRUSTED_ORIGINS = _dedupe(CSRF_TRUSTED_ORIGINS)
 
+# Le proxy indique à Django si la requête d’origine est arrivée en HTTPS.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 SECURE_SSL_REDIRECT = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 
+# Le client MySQL utilise ce certificat CA pour la connexion TLS.
 DATABASES["default"]["OPTIONS"] = {
     **DATABASES["default"].get("OPTIONS", {}),
     "ssl": {
@@ -63,6 +66,7 @@ AZURE_ACCOUNT_NAME = os.getenv("AZURE_ACCOUNT_NAME", "")
 AZURE_ACCOUNT_KEY = os.getenv("AZURE_ACCOUNT_KEY", "")
 AZURE_CONTAINER = os.getenv("AZURE_CONTAINER", "media")
 
+# Azure Blob stocke les médias en production. Les fichiers statiques de Django restent à part.
 STORAGES = {
     "default": {
         "BACKEND": "storages.backends.azure_storage.AzureStorage",
@@ -71,6 +75,7 @@ STORAGES = {
             "account_key": AZURE_ACCOUNT_KEY,
             "azure_container": AZURE_CONTAINER,
             "overwrite_files": False,
+            # Les liens signés générés par ce stockage sont valables une heure.
             "expiration_secs": 3600,
         },
     },

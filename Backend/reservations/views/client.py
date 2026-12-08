@@ -317,6 +317,7 @@ class ReservationClientDetailView(generics.RetrieveAPIView):
             try:
                 instance = sync_reservation_payment_from_stripe(instance)
             except Exception:
+                # La réservation reste consultable si la synchronisation avec Stripe échoue.
                 logger.warning("Unable to reconcile the reservation payment status.")
         serializer = self.get_serializer(instance)
         return Response(serializer.data)

@@ -40,6 +40,7 @@ def _erase_personal_data(user):
     documents = ClientDocument.objects.filter(client__user=user)
     locked_documents = list(documents.select_for_update().order_by("pk"))
     for document in locked_documents:
+        # Si le stockage échoue, on garde les références des fichiers pour réessayer.
         error = _delete_document_file(document)
         if error:
             return error
@@ -53,6 +54,7 @@ def _erase_personal_data(user):
     documents.delete()
 
     email = f"closed-{uuid4().hex}@getacar.invalid"
+    # Vérifie que l’adresse technique de remplacement est unique.
     while User.objects.filter(email=email).exists():
         email = f"closed-{uuid4().hex}@getacar.invalid"
     User.objects.filter(pk=user.pk).update(

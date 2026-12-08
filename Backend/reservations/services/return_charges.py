@@ -26,9 +26,11 @@ def calculate_return_charges(
         delay_fee = Decimal("80.00")
     else:
         excess = delay - timedelta(hours=24)
+        # Compte une tranche par période de 24 h entamée.
         additional_days = (excess - timedelta(microseconds=1)) // timedelta(hours=24) + 1
         delay_fee = Decimal("80.00") + Decimal("160.00") * additional_days
 
+    # Sans les deux relevés, les frais de carburant restent indéterminés.
     if departure_fuel is None or return_fuel is None:
         fuel_fee = None
     elif departure_fuel >= 90 and return_fuel < 90:

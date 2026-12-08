@@ -5,6 +5,7 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
+# Les bibliothèques système permettent d’installer le client Python de MySQL.
 RUN apt-get update \
     && apt-get install --no-install-recommends -y \
         build-essential \
@@ -32,4 +33,5 @@ COPY vehicles/ /app/vehicles/
 
 EXPOSE 8000
 
+# Gunicorn utilise le port fourni par l’hôte, ou 8000 par défaut.
 CMD ["sh", "-c", "gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers ${GUNICORN_WORKERS:-2} --timeout ${GUNICORN_TIMEOUT:-120}"]

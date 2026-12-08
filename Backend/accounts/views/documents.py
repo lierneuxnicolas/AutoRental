@@ -161,6 +161,7 @@ class _DocumentFileResponseMixin:
 
         file_handle = None
         try:
+            # Django lit le fichier via le stockage configuré, Azure en production, après le contrôle d’accès.
             file_handle = document.file.open("rb")
             prefix = file_handle.read(5)
             if content_type == "application/pdf" and prefix != b"%PDF-":
@@ -184,6 +185,7 @@ class _DocumentFileResponseMixin:
             as_attachment=False,
             filename=f"document.{extension}",
         )
+        # Demande au navigateur et aux intermédiaires de ne pas stocker ce document privé.
         response["Cache-Control"] = "private, no-store"
         response["X-Content-Type-Options"] = "nosniff"
         response["Cross-Origin-Resource-Policy"] = "same-origin"
@@ -208,6 +210,7 @@ class ClientDocumentFileView(_DocumentFileResponseMixin, APIView):
     @extend_schema(tags=["Documents"], responses=DOCUMENT_FILE_SCHEMA_RESPONSES)
     def get(self, request, pk):
         document = get_object_or_404(
+            # Un client accède uniquement aux justificatifs de son propre compte.
             ClientDocument.objects.filter(client__user=request.user),
             pk=pk,
         )

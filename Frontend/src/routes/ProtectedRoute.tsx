@@ -21,6 +21,7 @@ export default function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
     return <Navigate to="/login" replace />
   }
 
+  // Filtre les pages selon le rôle. Django vérifie séparément les droits sur l’API.
   if (allowedRoles && !allowedRoles.includes(user.role?.toUpperCase() ?? '')) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4">

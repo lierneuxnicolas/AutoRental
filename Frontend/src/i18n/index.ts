@@ -26,6 +26,7 @@ document.documentElement.lang = language
 void i18n.use(initReactI18next).init({
   resources: { fr: { translation: fr }, nl: { translation: nl }, en: { translation: en } },
   lng: language,
+  // Utilise le français si une clé manque dans la langue active.
   fallbackLng: 'fr',
   supportedLngs: supportedLanguages,
   initAsync: false,

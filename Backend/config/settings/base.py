@@ -20,6 +20,7 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 # Load root .env first (SMTP), then Backend/.env for missing backend-specific vars.
+# Les variables déjà présentes restent prioritaires sur les fichiers .env.
 load_dotenv(BASE_DIR.parent / ".env")
 load_dotenv(BASE_DIR / ".env")
 
@@ -192,6 +193,7 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
+# Chaque renouvellement remplace le jeton de renouvellement et révoque l’ancien.
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=5),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
@@ -224,6 +226,7 @@ SPECTACULAR_SETTINGS = {
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
+# Django lit les variables DB_* pour joindre MySQL depuis son propre environnement.
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.mysql",
@@ -299,6 +302,7 @@ LOGGING = {
         },
     },
 }
+# Par défaut, Django affiche les e-mails dans la console. L’envoi SMTP dépend de la configuration.
 EMAIL_BACKEND = os.getenv(
     "EMAIL_BACKEND",
     "django.core.mail.backends.console.EmailBackend",

@@ -668,6 +668,7 @@ export default function VehicleDetailPage() {
   const [hasPaymentFailed, setHasPaymentFailed] = useState(false)
   const [isRefreshingReservationStatus, setIsRefreshingReservationStatus] = useState(false)
   const finalizedPaymentClientSecretRef = useRef<string | null>(null)
+  // Évite de relancer la préparation de la caution et du paiement pendant un appel.
   const paymentPreparationInFlightRef = useRef(false)
   const authorizedDepositReservationId = useRef<number | null>(null)
   const confirmationPollTimerRef = useRef<number | null>(null)
@@ -1067,6 +1068,7 @@ export default function VehicleDetailPage() {
 
     let isCancelled = false
 
+    // Relit la réservation pendant que Django traite la confirmation Stripe.
     const pollOnce = async () => {
       try {
         const refreshedReservation = await refreshReservationStatus(reservationId)

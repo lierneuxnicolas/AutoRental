@@ -16,6 +16,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const session = readSession()
     return session.access ? session.user : null
   })
+  // Garde en mémoire la version de session sans déclencher de nouveau rendu.
   const version = useRef(readSession().version)
   const [isLoading, setIsLoading] = useState(true)
   const [problem, setProblem] = useState<SessionProblem | null>(null)

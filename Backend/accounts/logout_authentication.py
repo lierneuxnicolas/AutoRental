@@ -11,6 +11,7 @@ class LogoutJWTAuthentication(JWTAuthentication):
 
     def get_validated_token(self, raw_token):
         try:
+            # Un jeton expiré peut prouver l’identité pour la déconnexion. Sa signature reste obligatoire.
             payload = jwt.decode(
                 raw_token,
                 token_backend.get_verifying_key(raw_token),

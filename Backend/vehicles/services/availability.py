@@ -351,6 +351,7 @@ def validate_daily_rental_period(*, start, end):
 
     start_clock = (local_start.hour, local_start.minute, local_start.second, local_start.microsecond)
     end_clock = (local_end.hour, local_end.minute, local_end.second, local_end.microsecond)
+    # Après 10 h, un départ le jour même peut se faire hors du créneau habituel.
     is_same_day_late_start = (
         local_start.date() == local_now.date()
         and local_now.hour >= 10

@@ -233,11 +233,13 @@ def validate_client_for_reservation(
             else:
                 if client.date_of_birth != doc.verified_date_of_birth:
                     errors.append("IDENTITY_CARD_BIRTH_DATE_MISMATCH")
+                # Vérifie que le client a au moins 21 ans au début de la location.
                 if doc.verified_date_of_birth > reservation_start_date or calculate_age_on_date(
                     doc.verified_date_of_birth, reservation_start_date
                 ) < ClientProfile.MINIMUM_AGE_YEARS:
                     errors.append("UNDER_MINIMUM_AGE")
 
+        # Le justificatif doit rester valide jusqu’au retour.
         if doc.expiration_date is None or doc.expiration_date < reservation_end_date:
             errors.append(error_codes["expires_too_soon"])
 

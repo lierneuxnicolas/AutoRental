@@ -213,6 +213,7 @@ class LoginView(TokenObtainPairView):
         },
     )
 )
+# Ce point d’entrée renouvelle les JWT sans demander les identifiants de connexion.
 class TokenRefreshView(SimpleJWTTokenRefreshView):
     serializer_class = PasswordBoundTokenRefreshSerializer
     throttle_classes = [AuthRateThrottle]

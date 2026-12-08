@@ -69,6 +69,7 @@ export default function ClientVehicleUnlockPage() {
   })
 
   const availability = reservationQuery.data?.unlock_availability
+  // Un déverrouillage déjà enregistré permet aussi de reprendre l’état des lieux.
   const canUnlock = Boolean(availability?.allowed || availability?.code === 'ALREADY_UNLOCKED')
 
   const [isAlreadyUnlocked, setIsAlreadyUnlocked] = useState(false)

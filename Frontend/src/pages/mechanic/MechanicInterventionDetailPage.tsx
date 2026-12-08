@@ -296,6 +296,7 @@ export default function MechanicInterventionDetailPage() {
 
   const statusBadge = mapStatusToBadge(intervention.status)
   const requestedStep = searchParams.get('step')
+  // Le statut renvoyé par Django limite les étapes que le mécanicien peut ouvrir.
   const activeStep = intervention.status === 'TERMINEE'
     ? 'done'
     : requestedStep === 'work' && intervention.status === 'EN_COURS'

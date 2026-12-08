@@ -344,6 +344,7 @@ export function ReservationInspectionWorkflowPage({ mode = 'departure', stepView
   const uploadingSlotKeysRef = useRef<Set<string>>(new Set())
   const activeUploadsCountRef = useRef(0)
   const pendingUploadResolversRef = useRef<Array<() => void>>([])
+  // Mémorise la tentative de démarrage automatique pour chaque réservation.
   const autoInitAttemptRef = useRef<{ reservationId: number | null, attempted: boolean }>({ reservationId: null, attempted: false })
 
   const [previousReservationInspection, setPreviousReservationInspection] = useState(reservationInspection)
@@ -438,6 +439,7 @@ export function ReservationInspectionWorkflowPage({ mode = 'departure', stepView
     uploadingSlotKeysRef.current.add(slotConfig.key)
     setUploadingSlotKeys(new Set(uploadingSlotKeysRef.current))
 
+    // Met les photos en attente lorsque la limite d’envois simultanés est atteinte.
     const waitForAvailableUploadSlot = async (): Promise<() => void> => new Promise((resolve) => {
       const tryAcquire = () => {
         if (activeUploadsCountRef.current < MAX_CONCURRENT_INSPECTION_UPLOADS) {

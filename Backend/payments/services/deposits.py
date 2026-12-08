@@ -587,6 +587,7 @@ def settle_reservation_deposit(*, reservation: Reservation, requested_by, check_
             )
 
         if check_confirmation is not None:
+            # Compare les montants confirmés par le gestionnaire avec ceux en base sous verrou.
             check_confirmation(locked, deposit)
         settlement = calculate_deposit_settlement(reservation=locked)
         amount_to_capture = min(settlement.retained_amount, deposit.amount)
@@ -618,6 +619,7 @@ def settle_reservation_deposit(*, reservation: Reservation, requested_by, check_
             deposit.authorization_expires_at = None
             deposit.save(update_fields=["status", "released_at", "authorization_expires_at", "updated_at"])
 
+        # Après une capture partielle, Stripe libère le reste de la caution.
         released_amount = (deposit.amount - captured_amount).quantize(Decimal("0.01"))
         if released_amount < 0:
             released_amount = Decimal("0.00")
@@ -748,6 +750,7 @@ def _authorize_stripe_test(*, reservation: Reservation, deposit: Deposit) -> str
         payment_intent = stripe.PaymentIntent.create(
             amount=_to_minor_units(deposit.amount),
             currency="eur",
+            # Stripe bloque les fonds sans les prélever à cette étape.
             capture_method="manual",
             metadata=metadata,
             idempotency_key=_build_idempotency_key(deposit=deposit),

@@ -3,6 +3,7 @@ from rest_framework.permissions import BasePermission
 from accounts.models import Role
 
 
+# Un compte désactivé ou un rôle inactif ne donne aucun accès via ce contrôle.
 def _user_has_active_role(user, role_code):
 	if not user or not getattr(user, "is_authenticated", False):
 		return False

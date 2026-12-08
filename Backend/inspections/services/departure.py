@@ -329,6 +329,7 @@ def complete_departure_inspection(
             ]
         )
 
+        # La location démarre une fois l’état des lieux de départ validé.
         reservation_locked.status = Reservation.Status.EN_COURS
         reservation_locked.save(update_fields=["status", "updated_at"])
 
