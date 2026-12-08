@@ -23,23 +23,6 @@ type DashboardReservationState = {
 
 const primaryButtonClassName = 'bg-[#4F46E5] text-white hover:bg-[#4338CA] focus-visible:ring-[#4F46E5] shadow-[0_12px_24px_rgba(79,70,229,0.22)]'
 
-const reservationStatusesToDisplay = new Set<ReservationStatus>([
-  'BROUILLON',
-  'EN_ATTENTE_CAUTION',
-  'EN_ATTENTE_PAIEMENT',
-  'CONFIRMEE',
-  'EN_COURS',
-  'A_CONTROLER',
-])
-
-const nextReservationStatuses = new Set<ReservationStatus>([
-  'BROUILLON',
-  'EN_ATTENTE_CAUTION',
-  'EN_ATTENTE_PAIEMENT',
-  'CONFIRMEE',
-  'REAFFECTATION_REQUIRED',
-])
-
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat(clientLocale(), {
     day: '2-digit',
@@ -127,53 +110,24 @@ function getVehicleLabel(reservation: ReservationDetail): string {
   return `${reservation.vehicle.brand} ${reservation.vehicle.model_name}`
 }
 
-function isReservationInProgress(reservation: ReservationDetail, now: number): boolean {
-  const start = new Date(reservation.start_at).getTime()
-  const end = new Date(reservation.end_at).getTime()
-  const status = reservation.status
-
-  if (Number.isNaN(start) || Number.isNaN(end) || !status) {
-    return false
-  }
-
-  if (status === 'EN_COURS' || status === 'A_CONTROLER') {
-    return true
-  }
-
-  if (status === 'CONFIRMEE') {
-    return start <= now && now <= end
-  }
-
-  return false
-}
-
-function isUpcomingReservation(reservation: ReservationDetail, now: number): boolean {
-  const start = new Date(reservation.start_at).getTime()
-  const status = reservation.status
-
-  if (Number.isNaN(start) || !status) {
-    return false
-  }
-
-  return nextReservationStatuses.has(status) && start > now
+function canStartOrResumeDeparture(reservation: ReservationDetail): boolean {
+  const availability = reservation.unlock_availability
+  return reservation.departure_in_progress === true
+    || availability?.allowed === true
+    || availability?.code === 'ALREADY_UNLOCKED'
 }
 
 function selectDashboardReservations(reservations: ReservationDetail[]) {
+  // L’API fournit les réservations par début croissant, puis par ID.
+  const confirmed = reservations.filter((reservation) => reservation.status === 'CONFIRMEE')
+  const current = reservations.find((reservation) => reservation.status === 'EN_COURS')
+    ?? confirmed.find(canStartOrResumeDeparture)
   const now = Date.now()
-
-  const relevantReservations = reservations
-    .filter((reservation) => reservationStatusesToDisplay.has(reservation.status ?? 'BROUILLON'))
-    .sort((left, right) => new Date(left.start_at).getTime() - new Date(right.start_at).getTime())
-
-  const current = relevantReservations.find((reservation) => isReservationInProgress(reservation, now))
-
-  const next = relevantReservations.find((reservation) => {
-    if (current && reservation.id === current.id) {
-      return false
-    }
-
-    return isUpcomingReservation(reservation, now)
-  })
+  const next = confirmed.find((reservation) =>
+    reservation.id !== current?.id
+    && !canStartOrResumeDeparture(reservation)
+    && Date.parse(reservation.start_at) > now,
+  )
 
   return { current, next }
 }
@@ -430,6 +384,7 @@ export default function ClientDashboardPage() {
   const reservationsQuery = useQuery({
     queryKey: ['client-dashboard-reservations'],
     queryFn: getDashboardReservations,
+    refetchInterval: 30000,
     retry: 1,
   })
 
@@ -590,7 +545,7 @@ export default function ClientDashboardPage() {
                     reservation={undefined}
                     emptyMessage={reservationsUnavailable
                       ? t('client.impossible_de_charger_les_reservations')
-                      : 'Aucune réservation en cours'}
+                      : t('client.aucune_reservation_en_cours')}
                   />
                 )}
               </div>
@@ -610,7 +565,7 @@ export default function ClientDashboardPage() {
                   reservation={undefined}
                   emptyMessage={reservationsUnavailable
                     ? t('client.impossible_de_charger_les_reservations')
-                    : 'Aucune réservation prévue'}
+                    : t('client.aucune_reservation_prevue')}
                 />
               )}
               </div>

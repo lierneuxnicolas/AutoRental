@@ -2,10 +2,11 @@ import logging
 
 from accounts.models import ClientProfile
 from accounts.permissions import IsClient, IsReservationOwner
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
+from inspections.models import Inspection
 from interventions.services.vehicle_access import (
     VehicleAccessError,
     lock_and_revoke_after_return,
@@ -32,6 +33,7 @@ from reservations.serializers.reservation import (
     ReservationClientDetailSerializer,
     ReservationCreateRequestSerializer,
     ReservationCreateResponseSerializer,
+    ReservationDashboardSerializer,
     ReservationDepositRequestSerializer,
     ReservationDepositResponseSerializer,
     ReservationListDetailSerializer,
@@ -232,7 +234,7 @@ class ReservationClientListCreateView(generics.ListCreateAPIView):
 
 class ClientDashboardReservationsView(generics.ListAPIView):
     permission_classes = [IsAuthenticated, IsClient]
-    serializer_class = ReservationListDetailSerializer
+    serializer_class = ReservationDashboardSerializer
     pagination_class = None
 
     def get_queryset(self):
@@ -242,24 +244,19 @@ class ClientDashboardReservationsView(generics.ListAPIView):
         expire_stale_draft_reservations()
         expire_missed_reservations()
 
-        now = timezone.now()
-        current_reservations = Q(status__in=[Reservation.Status.EN_COURS, Reservation.Status.A_CONTROLER])
-        confirmed_in_progress = Q(
-            status=Reservation.Status.CONFIRMEE,
-            start_at__lte=now,
-            end_at__gte=now,
+        departure_in_progress = Inspection.objects.filter(
+            reservation_id=OuterRef("pk"),
+            inspection_type=Inspection.Type.INITIAL,
+            status__in=[Inspection.Status.BROUILLON, Inspection.Status.EN_COURS],
         )
-        upcoming_reservations = Q(
-            status__in=[
-                Reservation.Status.CONFIRMEE,
-                Reservation.Status.REAFFECTATION_REQUIRED,
-            ],
-            start_at__gt=now,
+        confirmed = Q(status=Reservation.Status.CONFIRMEE) & (
+            Q(end_at__gte=timezone.now()) | Q(departure_in_progress=True)
         )
 
         return (
             Reservation.objects.filter(client__user=self.request.user)
-            .filter(current_reservations | confirmed_in_progress | upcoming_reservations)
+            .annotate(departure_in_progress=Exists(departure_in_progress))
+            .filter(Q(status=Reservation.Status.EN_COURS) | confirmed)
             .select_related(
                 "client",
                 "client__user",

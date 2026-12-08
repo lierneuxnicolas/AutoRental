@@ -144,7 +144,7 @@ class VehiclePopularPublicListView(VehiclePublicListView):
 			.annotate(
 				reservation_count=Count(
 					"reservations",
-					filter=~Q(reservations__status=Reservation.Status.ANNULEE),
+					filter=Q(reservations__status=Reservation.Status.TERMINEE),
 				)
 			)
 			.order_by("-reservation_count", "id")
@@ -153,7 +153,7 @@ class VehiclePopularPublicListView(VehiclePublicListView):
 	@extend_schema(
 		tags=["Vehicles"],
 		auth=[],
-		description="Retourne les trois véhicules actifs les plus réservés, en excluant les réservations annulées.",
+		description="Classe les trois véhicules actifs selon le nombre de réservations terminées.",
 		responses={200: VehiclePublicSerializer(many=True)},
 	)
 	def get(self, request, *args, **kwargs):

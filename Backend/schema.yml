@@ -3647,7 +3647,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/ReservationListDetail'
+                  $ref: '#/components/schemas/ReservationDashboard'
           description: ''
   /api/v1/reservations/payment-checks/:
     post:
@@ -4183,8 +4183,8 @@ paths:
   /api/v1/vehicles/popular/:
     get:
       operationId: v1_vehicles_popular_list
-      description: Retourne les trois véhicules actifs les plus réservés, en excluant
-        les réservations annulées.
+      description: Classe les trois véhicules actifs selon le nombre de réservations
+        terminées.
       parameters:
       - in: query
         name: brand
@@ -7493,6 +7493,16 @@ components:
       - over_deposit_amount
       - released_amount
       - stripe_payment_intent_id
+    ReservationDashboard:
+      allOf:
+      - $ref: '#/components/schemas/ReservationListDetail'
+      - type: object
+        properties:
+          departure_in_progress:
+            type: boolean
+            readOnly: true
+        required:
+        - departure_in_progress
     ReservationListDetail:
       type: object
       properties:

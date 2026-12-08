@@ -95,8 +95,13 @@ export default function PopularVehicles() {
 
         {!isLoading ? (
           <div className="mt-8 grid grid-cols-1 gap-5 sm:mt-10 md:grid-cols-2 lg:grid-cols-3">
-            {popularCards.map((vehicle) => (
-              <VehicleCard key={vehicle.id} {...vehicle} />
+            {popularCards.map((vehicle, index) => (
+              <div key={vehicle.id} className="relative">
+                <span className="absolute left-8 top-7 z-10 rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-semibold text-violet-700">
+                  {t('public.rang_vehicule_populaire', { rank: index + 1 })}
+                </span>
+                <VehicleCard {...vehicle} />
+              </div>
             ))}
           </div>
         ) : null}

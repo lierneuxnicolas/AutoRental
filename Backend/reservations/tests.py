@@ -1685,7 +1685,7 @@ class ReservationClientConsultationTests(ReservationTestDataMixin, TestCase):
 		self.assertIn("results", response.data)
 		self.assertEqual(len(response.data["results"]), 20)
 
-	def test_dashboard_includes_current_and_upcoming_but_not_completed_reservations(self):
+	def test_dashboard_includes_current_and_upcoming_but_excludes_returns_and_reassignments(self):
 		now = timezone.now()
 		current = self._create_reservation(
 			client=self.client_profile_1,
@@ -1705,6 +1705,23 @@ class ReservationClientConsultationTests(ReservationTestDataMixin, TestCase):
 			start_at=now - timedelta(days=3),
 			end_at=now - timedelta(days=2, hours=21),
 		)
+		to_check = self._create_reservation(
+			client=self.client_profile_1,
+			status=Reservation.Status.A_CONTROLER,
+			start_at=now - timedelta(days=2),
+			end_at=now - timedelta(days=1),
+		)
+		reassignment = self._create_reservation(
+			client=self.client_profile_1,
+			status=Reservation.Status.REAFFECTATION_REQUIRED,
+			start_at=now + timedelta(days=1),
+			end_at=now + timedelta(days=1, hours=3),
+		)
+		Inspection.objects.create(
+			reservation=upcoming,
+			inspection_type=Inspection.Type.INITIAL,
+			status=Inspection.Status.BROUILLON,
+		)
 		self.client_api.force_authenticate(self.client_user_1)
 
 		response = self.client_api.get(self.dashboard_url)
@@ -1715,6 +1732,11 @@ class ReservationClientConsultationTests(ReservationTestDataMixin, TestCase):
 		self.assertIn(current.id, reservations_by_id)
 		self.assertIn(upcoming.id, reservations_by_id)
 		self.assertNotIn(completed.id, reservations_by_id)
+		self.assertNotIn(to_check.id, reservations_by_id)
+		self.assertNotIn(reassignment.id, reservations_by_id)
+		self.assertFalse(reservations_by_id[current.id]["departure_in_progress"])
+		self.assertTrue(reservations_by_id[upcoming.id]["departure_in_progress"])
+		self.assertEqual(reservations_by_id[upcoming.id]["unlock_availability"]["code"], "ACCESS_NOT_STARTED")
 
 	def test_dashboard_returns_empty_list_when_client_has_no_relevant_reservations(self):
 		now = timezone.now()

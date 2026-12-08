@@ -343,7 +343,7 @@ class VehiclePublicCatalogTests(VehicleTestDataMixin, TestCase):
 			status=status_value,
 			rental_amount=Decimal("100.00"),
 			deposit_amount=Decimal("300.00"),
-			confirmed_at=timezone.now() if status_value == Reservation.Status.CONFIRMEE else None,
+			confirmed_at=timezone.now() if status_value in Reservation.CONFIRMED_STATUSES else None,
 			cancelled_at=timezone.now() if status_value == Reservation.Status.ANNULEE else None,
 			cancellation_reason="Annulee" if status_value == Reservation.Status.ANNULEE else "",
 		)
@@ -352,7 +352,7 @@ class VehiclePublicCatalogTests(VehicleTestDataMixin, TestCase):
 		response = self.client_api.get("/api/v1/vehicles/")
 		self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-	def test_popular_vehicles_are_ranked_by_non_cancelled_reservations(self):
+	def test_popular_vehicles_are_ranked_by_completed_reservations(self):
 		space = ParkingSpace.objects.create(parking=self.parking_active, number="A4", is_active=True)
 		third_vehicle = Vehicle.objects.create(
 			brand=self.brand_active,
@@ -371,15 +371,24 @@ class VehiclePublicCatalogTests(VehicleTestDataMixin, TestCase):
 			is_active=True,
 		)
 		for _ in range(2):
-			self._create_reservation(self.vehicle_loue, Reservation.Status.CONFIRMEE)
-			self._create_reservation(third_vehicle, Reservation.Status.CONFIRMEE)
-		self._create_reservation(self.vehicle_active, Reservation.Status.CONFIRMEE)
-		self._create_reservation(self.vehicle_active, Reservation.Status.ANNULEE)
+			self._create_reservation(self.vehicle_loue, Reservation.Status.TERMINEE)
+			self._create_reservation(third_vehicle, Reservation.Status.TERMINEE)
+		self._create_reservation(self.vehicle_active, Reservation.Status.TERMINEE)
+		for ignored_status in (
+			Reservation.Status.BROUILLON,
+			Reservation.Status.EN_ATTENTE_PAIEMENT,
+			Reservation.Status.CONFIRMEE,
+			Reservation.Status.ANNULEE,
+		):
+			for _ in range(2):
+				self._create_reservation(self.vehicle_active, ignored_status)
 
 		response = self.client_api.get("/api/v1/vehicles/popular/")
 
 		self.assertEqual(response.status_code, status.HTTP_200_OK)
 		self.assertEqual(len(response.data), 3)
+		for item in response.data:
+			self.assertNotIn("reservation_count", item)
 		self.assertEqual(
 			[item["id"] for item in response.data],
 			sorted([self.vehicle_loue.id, third_vehicle.id]) + [self.vehicle_active.id],

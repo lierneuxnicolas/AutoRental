@@ -1,6 +1,7 @@
 import { clientDisplay } from '../../i18n/clientDisplay'
 import { useTranslation } from 'react-i18next'
 import axios from 'axios'
+import { Lock } from 'lucide-react'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -14,6 +15,11 @@ import AccountErasureAction from '../../components/profile/AccountErasureAction'
 import ProfileDocumentsTab from '../../components/profile/ProfileDocumentsTab'
 import { getClientProfileMe, getClientProfileProgress, updateClientProfile } from '../../services/authService'
 import type { ClientProfileProgress, ClientProfileUpdateRequest } from '../../types/auth'
+
+const lockedInputStyle = {
+  className: 'bg-slate-50 focus:border-[#E5E7EB] focus:ring-0',
+  endAdornment: <Lock aria-hidden="true" className="pointer-events-none mr-3 h-4 w-4 text-slate-400" />,
+}
 
 type ProfileFormValues = {
   first_name: string
@@ -408,18 +414,20 @@ export default function ClientProfilePage() {
                 label={t('client.adresse_e_mail')}
                 value={profileQuery.data?.email ?? ''}
                 readOnly
-                helperText={t('client.la_modification_de_ladresse_e_mail_securisee_sera_disponible_ulterieurement')}
+                {...lockedInputStyle}
               />
               <div className="grid gap-5 md:grid-cols-2">
                 <Input
                   label={t('client.prenom')}
                   readOnly={profileQuery.data?.identity_locked}
+                  {...(profileQuery.data?.identity_locked ? lockedInputStyle : undefined)}
                   error={(errors.first_name?.message) ? clientDisplay(t, errors.first_name?.message ?? '') : undefined}
                   {...register('first_name', { validate: (value) => validatePersonName(value, 'prénom') })}
                 />
                 <Input
                   label={t('client.nom')}
                   readOnly={profileQuery.data?.identity_locked}
+                  {...(profileQuery.data?.identity_locked ? lockedInputStyle : undefined)}
                   error={(errors.last_name?.message) ? clientDisplay(t, errors.last_name?.message ?? '') : undefined}
                   {...register('last_name', { validate: (value) => validatePersonName(value, 'nom') })}
                 />
@@ -436,6 +444,10 @@ export default function ClientProfilePage() {
                     label={t('client.date_de_naissance')}
                     type="date"
                     readOnly={profileQuery.data?.identity_locked}
+                    {...(profileQuery.data?.identity_locked ? {
+                      ...lockedInputStyle,
+                      className: `${lockedInputStyle.className} [&::-webkit-calendar-picker-indicator]:hidden`,
+                    } : undefined)}
                     min={dateInputValue(subtractYears(new Date(), MAXIMUM_AGE))}
                     max={dateInputValue(new Date())}
                     error={(errors.date_of_birth?.message) ? clientDisplay(t, errors.date_of_birth?.message ?? '') : undefined}
@@ -448,6 +460,9 @@ export default function ClientProfilePage() {
                   </p>
                 </div>
               </div>
+              {profileQuery.data?.identity_locked ? (
+                <p className="text-sm text-slate-600">{t('client.identite_verifiee_contact')}</p>
+              ) : null}
               <Input label={t('client.adresse_du_domicile')} error={(errors.address?.message) ? clientDisplay(t, errors.address?.message ?? '') : undefined} {...register('address')} />
 
               <Button type="submit" variant="violet" size="sm" className="mt-auto w-11/12 self-center bg-[#6038FF]! hover:bg-[#6038FF]! focus-visible:ring-[#6038FF]!" disabled={isSubmitting || updateProfileMutation.isPending}>

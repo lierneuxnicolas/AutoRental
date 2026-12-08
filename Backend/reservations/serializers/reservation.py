@@ -216,6 +216,13 @@ class ReservationInspectionDetailSerializer(serializers.ModelSerializer):
         ]
 
 
+class ReservationDashboardSerializer(ReservationListDetailSerializer):
+    departure_in_progress = serializers.BooleanField(read_only=True)
+
+    class Meta(ReservationListDetailSerializer.Meta):
+        fields = ReservationListDetailSerializer.Meta.fields + ["departure_in_progress"]
+
+
 class ReservationCreateResponseSerializer(ReservationListDetailSerializer):
     pass
 

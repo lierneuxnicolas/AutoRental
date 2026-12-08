@@ -61,6 +61,7 @@ export interface ReservationCreateResponse {
   invoice_pdf_available?: boolean
   actual_pickup_at?: string | null
   actual_return_at?: string | null
+  departure_in_progress?: boolean
   unlock_availability?: { allowed: boolean; code: string | null; message: string | null } | null
   created_at: string
   confirmed_at?: string | null
