@@ -39,6 +39,20 @@ export async function getManagementInterventions(
   return normalizeInterventionListResponse(data)
 }
 
+export async function getAllManagementInterventions(): Promise<ManagementInterventionResponse[]> {
+  const interventions: ManagementInterventionResponse[] = []
+  let page = 1
+  let response = await getManagementInterventions({ page })
+  interventions.push(...response.results)
+
+  while (response.next) {
+    response = await getManagementInterventions({ page: ++page })
+    interventions.push(...response.results)
+  }
+
+  return interventions
+}
+
 export async function getManagementInterventionAssignees(): Promise<InterventionAssignableUser[]> {
   const { data } = await api.get<InterventionAssignableUser[]>('/management/interventions/assignees/')
   return data

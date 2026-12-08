@@ -1,3 +1,4 @@
+import { MANAGER_PAGE_SIZE } from '../../config/managerPagination'
 import { professionalDisplay } from '../../i18n/professionalDisplay'
 import { clientLocale } from '../../i18n/clientDisplay'
 import { useTranslation } from 'react-i18next'
@@ -121,7 +122,7 @@ export default function ManagerReservationsPage({ basePath = '/manager' }: Manag
     [reservationsQuery.data?.results],
   )
 
-  const totalPages = Math.max(1, Math.ceil((reservationsQuery.data?.count ?? 0) / 20))
+  const totalPages = Math.max(1, Math.ceil((reservationsQuery.data?.count ?? 0) / MANAGER_PAGE_SIZE))
   const handleInvoiceDownload = async (reservation: ReservationManagementDetail) => {
     if (!reservation.invoice_id || downloadingInvoiceForId !== null) return
 

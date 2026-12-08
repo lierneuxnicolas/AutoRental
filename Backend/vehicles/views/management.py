@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsManagerOrAdministrator
+from common.pagination import ManagerPagination
 from vehicles.models import Vehicle
 from vehicles.serializers.management import VehicleManagementListSerializer, VehicleManagementWriteSerializer, VehicleStatusUpdateSerializer
 from vehicles.services.reassignment import update_vehicle_status_and_flag_reassignments
@@ -17,6 +18,7 @@ ErrorDetailResponseSerializer = OpenApiResponse(
 
 
 class VehicleManagementCreateView(generics.ListCreateAPIView):
+	pagination_class = ManagerPagination
 	permission_classes = [IsAuthenticated, IsManagerOrAdministrator]
 	serializer_class = VehicleManagementWriteSerializer
 

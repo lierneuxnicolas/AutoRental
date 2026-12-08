@@ -14,10 +14,12 @@ from accounts.serializers.manager_users import (
     ManagerUserStatusUpdateSerializer,
 )
 from common.models import SystemLog
+from common.pagination import ManagerPagination
 from common.services import create_system_log
 
 
 class ManagerUserListView(generics.ListAPIView):
+    pagination_class = ManagerPagination
     permission_classes = [IsAuthenticated, IsManagerOrAdministrator]
     serializer_class = ManagerUserListSerializer
     ordering_fields = ["date_joined", "email"]

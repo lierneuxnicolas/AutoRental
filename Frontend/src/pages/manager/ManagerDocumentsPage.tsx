@@ -1,3 +1,4 @@
+import { MANAGER_PAGE_SIZE } from '../../config/managerPagination'
 import { clientLocale } from '../../i18n/clientDisplay'
 import { useTranslation } from 'react-i18next'
 import { useMemo, useState } from 'react'
@@ -157,8 +158,6 @@ function DocumentRow({ doc }: { doc: ManagerClientDocumentList }) {
 
 // ── Page principale ───────────────────────────────────────────────────────────
 
-const PAGE_SIZE = 20
-
 export default function ManagerDocumentsPage() {
   const { t } = useTranslation()
   const [page, setPage] = useState(1)
@@ -185,8 +184,8 @@ export default function ManagerDocumentsPage() {
     [data?.results],
   )
 
-  const totalPages = Math.ceil(sortedDocuments.length / PAGE_SIZE)
-  const paginatedDocuments = sortedDocuments.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const totalPages = Math.ceil(sortedDocuments.length / MANAGER_PAGE_SIZE)
+  const paginatedDocuments = sortedDocuments.slice((page - 1) * MANAGER_PAGE_SIZE, page * MANAGER_PAGE_SIZE)
 
   return (
     <section className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">

@@ -27,11 +27,11 @@ from django_filters import rest_framework as filters
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import generics, serializers, status
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from accounts.permissions import IsManagerOrAdministrator
+from common.pagination import ManagerPagination
 from inspections.models import Inspection
 from interventions.models import Intervention
 from notifications.models import Notification
@@ -84,10 +84,9 @@ from payments.services.deposits import (
 ErrorDetailResponseSerializer = OpenApiResponse(description="Erreur de validation ou d'autorisation.")
 
 
-class ReservationManagementPagination(PageNumberPagination):
+class ReservationManagementPagination(ManagerPagination):
     """Pagination dédiée au management pour exposer proprement page_size."""
 
-    page_size = 20
     page_size_query_param = "page_size"
     max_page_size = 100
 
@@ -184,7 +183,7 @@ class ReservationManagementListView(generics.ListAPIView):
     - rental_amount, -rental_amount
 
     Pagination:
-    - Page size: 20 (par défaut, peut être ajusté)
+    - Page size: 100 pour le gestionnaire, 20 pour les autres rôles autorisés (ajustable).
 
     Sécurité des données:
     - Aucun mot de passe exposé

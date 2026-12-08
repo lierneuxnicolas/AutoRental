@@ -1,3 +1,4 @@
+import { MANAGER_PAGE_SIZE } from '../../config/managerPagination'
 import { professionalDisplay } from '../../i18n/professionalDisplay'
 import { clientLocale } from '../../i18n/clientDisplay'
 import { useTranslation } from 'react-i18next'
@@ -17,7 +18,7 @@ import {
   assignManagementIntervention,
   createManagementIntervention,
   getManagementInterventionAssignees,
-  getManagementInterventions,
+  getAllManagementInterventions,
   planManagementIntervention,
 } from '../../services/managementInterventionService'
 import { getManagementReservations } from '../../services/managementReservationService'
@@ -669,24 +670,24 @@ export default function ManagerVehiclesPage({ basePath = '/manager' }: ManagerVe
   })
 
   const interventionsQuery = useQuery({
-    queryKey: ['manager-interventions'],
-    queryFn: () => getManagementInterventions({ ordering: '-created_at' }),
+    queryKey: ['manager-interventions', 'fleet'],
+    queryFn: getAllManagementInterventions,
   })
 
   const reservationsQuery = useQuery({
     queryKey: ['manager-reservations', 'fleet-state'],
-    queryFn: () => getManagementReservations({ page_size: 100, ordering: 'start_at' }),
+    queryFn: () => getManagementReservations({ page_size: MANAGER_PAGE_SIZE, ordering: 'start_at' }),
   })
 
   // Fetched separately so a currently active rental is never dropped by the
   // page_size=100 cap on the general (mostly historical) reservations query.
   const activeRentalsQuery = useQuery({
     queryKey: ['manager-reservations', 'active-rentals'],
-    queryFn: () => getManagementReservations({ status: 'EN_COURS', page_size: 100, ordering: '-start_at' }),
+    queryFn: () => getManagementReservations({ status: 'EN_COURS', page_size: MANAGER_PAGE_SIZE, ordering: '-start_at' }),
   })
 
   const vehicles = useMemo(() => vehiclesQuery.data?.results ?? [], [vehiclesQuery.data?.results])
-  const interventions = useMemo(() => interventionsQuery.data?.results ?? [], [interventionsQuery.data?.results])
+  const interventions = useMemo(() => interventionsQuery.data ?? [], [interventionsQuery.data])
   const reservations = useMemo(() => {
     const fleetStateReservations = reservationsQuery.data?.results ?? []
     const activeRentals = activeRentalsQuery.data?.results ?? []
@@ -718,13 +719,7 @@ export default function ManagerVehiclesPage({ basePath = '/manager' }: ManagerVe
       assignManagementIntervention(id, { assigned_user_id: assignedUserId }),
   })
 
-  const totalPages = useMemo(() => {
-    if (!vehiclesQuery.data || vehiclesQuery.data.count === 0) {
-      return 1
-    }
-
-    return Math.ceil(vehiclesQuery.data.count / vehicles.length)
-  }, [vehicles.length, vehiclesQuery.data])
+  const totalPages = Math.max(1, Math.ceil((vehiclesQuery.data?.count ?? 0) / MANAGER_PAGE_SIZE))
 
   const validationAssignees = useMemo(() => {
     if (!selectedValidation) {

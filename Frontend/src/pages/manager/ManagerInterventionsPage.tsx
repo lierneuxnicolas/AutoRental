@@ -8,6 +8,7 @@ import Alert from '../../components/feedback/Alert'
 import EmptyState from '../../components/feedback/EmptyState'
 import LoadingSpinner from '../../components/feedback/LoadingSpinner'
 import PersonnelInterventionReport from '../../components/interventions/PersonnelInterventionReport'
+import ManagerListPagination from '../../components/management/ManagerListPagination'
 import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
 import Input from '../../components/ui/Input'
@@ -91,6 +92,7 @@ function toGeneralError(payload: BackendValidationErrorPayload | undefined): str
 export default function ManagerInterventionsPage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const [page, setPage] = useState(1)
   const [assignFormOpenForId, setAssignFormOpenForId] = useState<number | null>(null)
   const [assignUserId, setAssignUserId] = useState('')
   const [assignError, setAssignError] = useState<string | null>(null)
@@ -98,32 +100,15 @@ export default function ManagerInterventionsPage() {
   const [reportOpenForId, setReportOpenForId] = useState<number | null>(null)
 
   const interventionsQuery = useQuery({
-    queryKey: ['manager-interventions'],
-    queryFn: async () => {
-      const allInterventions: ManagementInterventionResponse[] = []
-      let nextPage: number | null = 1
-
-      while (nextPage !== null) {
-        const response = await getManagementInterventions({ page: nextPage })
-        allInterventions.push(...response.results)
-        if (!response.next) {
-          nextPage = null
-        } else {
-          const nextUrl = new URL(response.next, window.location.origin)
-          const parsedPage = Number(nextUrl.searchParams.get('page'))
-          nextPage = Number.isInteger(parsedPage) && parsedPage > nextPage ? parsedPage : null
-        }
-      }
-
-      return allInterventions
-    },
+    queryKey: ['manager-interventions', 'list', page],
+    queryFn: () => getManagementInterventions({ page }),
   })
 
   const assignMutation = useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: ManagementInterventionAssignRequest }) => assignManagementIntervention(id, payload),
   })
 
-  const interventions = interventionsQuery.data ?? []
+  const interventions = interventionsQuery.data?.results ?? []
 
   const handleAssignSubmit = async (event: React.FormEvent<HTMLFormElement>, interventionId: number) => {
     event.preventDefault()
@@ -220,16 +205,15 @@ export default function ManagerInterventionsPage() {
               <Fragment key={intervention.id}>
                 <Card
                   header={
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{t("client.reference_alt")}</p>
-                        <p className="text-base font-semibold text-[#0F172A]">{intervention.reference}</p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
+                    <div className="-mx-3 -my-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 sm:mx-0 sm:gap-3">
+                      <p className="truncate text-xs font-semibold text-[#0F172A] sm:text-sm" title={t('client.reference_ref', { ref: intervention.reference })}>
+                        {t('client.reference_ref', { ref: intervention.reference })}
+                      </p>
+                      <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold uppercase text-slate-600 sm:px-3 sm:text-xs">
+                        {t(intervention.intervention_type === 'MECANIQUE' ? 'professional.mecanique' : 'professional.nettoyage')}
+                      </span>
+                      <div className="justify-self-end whitespace-nowrap [&>span]:px-2 [&>span]:text-[10px] sm:[&>span]:px-3 sm:[&>span]:text-xs">
                         <StatusBadge variant={status.variant} label={professionalDisplay(t, status.label)} />
-                        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">
-                          {intervention.intervention_type}
-                        </span>
                       </div>
                     </div>
                   }
@@ -330,6 +314,7 @@ export default function ManagerInterventionsPage() {
           })}
         </div>
       ) : null}
+      {interventionsQuery.data ? <ManagerListPagination count={interventionsQuery.data.count} page={page} onPageChange={setPage} /> : null}
     </section>
   )
 }

@@ -5,6 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from accounts.permissions import IsClient, IsManagerOrAdministrator
+from common.pagination import ManagerPagination
 from invoicing.models import Invoice
 from invoicing.serializers import InvoiceDetailSerializer, InvoiceListSerializer
 
@@ -121,6 +122,7 @@ class InvoiceClientDownloadView(generics.GenericAPIView):
 
 
 class InvoiceManagementListView(generics.ListAPIView):
+	pagination_class = ManagerPagination
 	permission_classes = [IsAuthenticated, IsManagerOrAdministrator]
 	serializer_class = InvoiceListSerializer
 

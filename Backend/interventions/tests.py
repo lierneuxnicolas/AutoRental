@@ -1301,7 +1301,8 @@ class InterventionManagementApiTests(VehicleAccessTestDataMixin, TestCase):
 		response = self.client_api.get("/api/v1/management/interventions/")
 
 		self.assertEqual(response.status_code, status.HTTP_200_OK)
-		self.assertEqual(len(response.data), 2)
+		self.assertEqual(response.data["count"], 2)
+		self.assertEqual(len(response.data["results"]), 2)
 
 	def test_manager_list_returns_paused_intervention_status(self):
 		self._create_intervention(
@@ -1314,7 +1315,7 @@ class InterventionManagementApiTests(VehicleAccessTestDataMixin, TestCase):
 		response = self.client_api.get("/api/v1/management/interventions/")
 
 		self.assertEqual(response.status_code, status.HTTP_200_OK)
-		self.assertEqual(response.data[0]["status"], Intervention.Status.EN_PAUSE)
+		self.assertEqual(response.data["results"][0]["status"], Intervention.Status.EN_PAUSE)
 
 	def test_manager_list_assignable_intervention_users(self):
 		self.client_api.force_authenticate(self.manager_user)

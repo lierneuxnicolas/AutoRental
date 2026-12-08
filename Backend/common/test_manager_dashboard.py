@@ -9,7 +9,8 @@ from rest_framework.test import APIClient
 
 from accounts.models import ClientDocument
 from interventions.models import Intervention
-from payments.models import Payment
+from invoicing.models import Invoice
+from payments.models import Deposit, Payment
 from reservations.models import Reservation
 from reservations.tests import ReservationTestDataMixin
 
@@ -36,7 +37,7 @@ class ManagerDashboardTests(ReservationTestDataMixin, TestCase):
         self.api.force_authenticate(self.admin_user)
         self.assertEqual(self.api.get(self.url).status_code, 403)
 
-    def test_returns_only_current_aggregates_and_monthly_gross_revenue(self):
+    def test_returns_open_counts_and_invoice_revenue_excluding_vat(self):
         self.api.force_authenticate(self.manager_user)
         ClientDocument.objects.filter(
             client=self.client_profile_1, document_type=ClientDocument.DocumentType.CARTE_IDENTITE,
@@ -45,19 +46,42 @@ class ManagerDashboardTests(ReservationTestDataMixin, TestCase):
             client=self.client_profile_2, document_type=ClientDocument.DocumentType.CARTE_IDENTITE,
         ).update(status=ClientDocument.Status.EN_ATTENTE, is_active=False)
         reservation = self._create_reservation(status=Reservation.Status.A_CONTROLER)
-        month_start = self.now.replace(day=1, hour=0)
-        for payment_status, amount, currency, paid_at in (
-            (Payment.Status.REUSSI, "120.10", "EUR", month_start),
-            (Payment.Status.REUSSI, "24.25", "EUR", self.now),
-            (Payment.Status.REUSSI, "100.00", "EUR", month_start - timedelta(seconds=1)),
-            (Payment.Status.REUSSI, "100.00", "EUR", self.now + timedelta(seconds=1)),
-            (Payment.Status.REUSSI, "100.00", "USD", self.now),
-            (Payment.Status.EN_ATTENTE, "100.00", "EUR", None),
+        today = self.now.date()
+        month_start = today.replace(day=1)
+        year_start = today.replace(month=1, day=1)
+        for invoice_type, invoice_status, issue_date, subtotal, vat, currency in (
+            (Invoice.InvoiceType.LOCATION, Invoice.Status.ISSUED, month_start, "120.10", "25.22", "EUR"),
+            (Invoice.InvoiceType.COMPLEMENTAIRE, Invoice.Status.PAID, today, "24.25", "5.09", "EUR"),
+            (Invoice.InvoiceType.LOCATION, Invoice.Status.PAID, month_start - timedelta(days=1), "100.00", "21.00", "EUR"),
+            (Invoice.InvoiceType.LOCATION, Invoice.Status.ISSUED, year_start, "200.00", "42.00", "EUR"),
+            (Invoice.InvoiceType.LOCATION, Invoice.Status.ISSUED, year_start - timedelta(days=1), "500.00", "105.00", "EUR"),
+            (Invoice.InvoiceType.LOCATION, Invoice.Status.ISSUED, today + timedelta(days=1), "500.00", "105.00", "EUR"),
+            (Invoice.InvoiceType.LOCATION, Invoice.Status.CANCELLED, today, "500.00", "105.00", "EUR"),
+            (Invoice.InvoiceType.LOCATION, Invoice.Status.DRAFT, today, "500.00", "105.00", "EUR"),
+            (Invoice.InvoiceType.LOCATION, Invoice.Status.PAID, today, "500.00", "105.00", "USD"),
+            (Invoice.InvoiceType.ANNULATION, Invoice.Status.ISSUED, today, "15.00", "0.00", "EUR"),
         ):
-            Payment.objects.create(
-                reservation=reservation, status=payment_status,
-                amount=Decimal(amount), currency=currency, succeeded_at=paid_at,
+            # La facture complémentaire appartient à la même location.
+            billed = (
+                reservation if (invoice_type == Invoice.InvoiceType.COMPLEMENTAIRE or issue_date == month_start)
+                else self._create_reservation(status=Reservation.Status.ANNULEE if invoice_type == Invoice.InvoiceType.ANNULATION
+                                              else Reservation.Status.TERMINEE)
             )
+            Invoice.objects.create(
+                reservation=billed, client=billed.client, issue_date=issue_date, invoice_type=invoice_type,
+                status=invoice_status, subtotal=Decimal(subtotal), tax_amount=Decimal(vat),
+                total_amount=Decimal(subtotal) + Decimal(vat), currency=currency,
+                billing_name="Client démo", billing_address="Rue démo",
+            )
+        Payment.objects.create(
+            reservation=reservation, status=Payment.Status.REUSSI,
+            amount=Decimal("145.32"), currency="EUR", succeeded_at=self.now,
+        )
+        Deposit.objects.create(
+            reservation=reservation, status=Deposit.Status.CAPTUREE,
+            amount=Decimal("500.00"), captured_amount=Decimal("29.34"),
+            authorized_at=self.now, captured_at=self.now,
+        )
         with patch("common.manager_dashboard.timezone.now", return_value=self.now):
             response = self.api.get(self.url)
         self.assertEqual(response.status_code, 200)
@@ -69,8 +93,9 @@ class ManagerDashboardTests(ReservationTestDataMixin, TestCase):
             "active_users": 6,
             "open_interventions": 0,
             "revenue": {
-                "amount": "144.35", "currency": "EUR",
-                "period_start": "2026-11-01", "period_end": "2026-11-22",
+                "amount": "159.35", "year_amount": "459.35", "currency": "EUR",
+                "period_start": "2026-11-01", "year_period_start": "2026-01-01",
+                "period_end": "2026-11-22",
             },
         })
 

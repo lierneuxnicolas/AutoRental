@@ -6,8 +6,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from accounts.models import Role, User
-from accounts.permissions import IsCleaner, IsManagerOrAdministrator, IsMechanic
+from accounts.permissions import IsCleaner, IsManager, IsManagerOrAdministrator, IsMechanic
 from common.models import SystemLog
+from common.pagination import ManagerPagination
 from common.services import create_system_log
 from interventions.models import Intervention
 from interventions.serializers import (
@@ -84,6 +85,7 @@ def _extract_request_ip(request) -> str | None:
 
 
 class InterventionManagementCreateListView(generics.GenericAPIView):
+	pagination_class = ManagerPagination
 	permission_classes = [IsAuthenticated, IsManagerOrAdministrator]
 	serializer_class = InterventionManagementCreateSerializer
 
@@ -152,6 +154,10 @@ class InterventionManagementCreateListView(generics.GenericAPIView):
 		queryset = list(self.get_queryset())
 		for intervention in queryset:
 			notify_overrun_reservation_conflicts(intervention=intervention)
+		if IsManager().has_permission(request, self):
+			page = self.paginate_queryset(queryset)
+			serializer = InterventionManagementResponseSerializer(page, many=True, context=self.get_serializer_context())
+			return self.get_paginated_response(serializer.data)
 		response_serializer = InterventionManagementResponseSerializer(queryset, many=True, context={"request": request})
 		return Response(response_serializer.data, status=status.HTTP_200_OK)
 

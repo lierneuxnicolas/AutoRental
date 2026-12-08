@@ -6118,9 +6118,14 @@ components:
       properties:
         amount:
           type: string
+        year_amount:
+          type: string
         currency:
           $ref: '#/components/schemas/CurrencyEnum'
         period_start:
+          type: string
+          format: date
+        year_period_start:
           type: string
           format: date
         period_end:
@@ -6131,6 +6136,8 @@ components:
       - currency
       - period_end
       - period_start
+      - year_amount
+      - year_period_start
     ManagerRejectDocumentRequest:
       type: object
       properties:

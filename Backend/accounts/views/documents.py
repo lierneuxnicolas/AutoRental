@@ -25,6 +25,7 @@ from accounts.serializers.documents import (
 )
 from accounts.services.document_review import reject_document, validate_document
 from common.models import SystemLog
+from common.pagination import ManagerPagination
 from common.services import create_system_log
 
 
@@ -227,6 +228,7 @@ class ManagementClientDocumentFileView(_DocumentFileResponseMixin, APIView):
 
 
 class ManagementClientDocumentListView(generics.ListAPIView):
+    pagination_class = ManagerPagination
     permission_classes = [IsAuthenticated, IsManagerOrAdministrator]
     serializer_class = ManagerClientDocumentListSerializer
 

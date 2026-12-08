@@ -1,3 +1,4 @@
+import { MANAGER_PAGE_SIZE } from '../../config/managerPagination'
 import { professionalDisplay } from '../../i18n/professionalDisplay'
 import { clientLocale } from '../../i18n/clientDisplay'
 import { useTranslation } from 'react-i18next'
@@ -18,7 +19,6 @@ import { getManagementUser, getManagementUsers, updateManagementUserStatus } fro
 import type { ManagerClientDocumentList } from '../../types/managementDocument'
 import type { ManagementUserDetail, ManagementUserListItem, ManagementUserRole, PaginatedManagementUserListResponse } from '../../types/managementUser'
 
-const PAGE_SIZE = 20
 const manageableRoles = new Set<ManagementUserRole>(['CLIENT', 'MECANICIEN', 'NETTOYEUR'])
 
 function fullName(user: Pick<ManagementUserListItem, 'first_name' | 'last_name' | 'email'>): string {
@@ -264,7 +264,7 @@ export default function ManagerUsersPage() {
   }, [preview])
 
   const users = usersQuery.data?.results ?? []
-  const totalPages = Math.max(1, Math.ceil((usersQuery.data?.count ?? 0) / PAGE_SIZE))
+  const totalPages = Math.max(1, Math.ceil((usersQuery.data?.count ?? 0) / MANAGER_PAGE_SIZE))
 
   const openPanel = (target: ManagementUserListItem, panel: 'info' | 'documents') => {
     setSelectedUser(target)
@@ -347,7 +347,7 @@ export default function ManagerUsersPage() {
                       <div className="flex min-w-0 items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="break-words font-semibold text-[#0F172A]">{fullName(item)}</p>
-                          <p className="break-all text-sm text-slate-500">{item.email}</p>
+                          <p className="truncate text-sm text-slate-500" title={item.email}>{item.email}</p>
                         </div>
                         <StatusBadge variant={item.is_active ? 'success' : 'danger'} label={item.is_active ? t("professional.actif") : t("professional.desactive")} />
                       </div>
@@ -373,7 +373,7 @@ export default function ManagerUsersPage() {
                   <thead className="border-b border-[#E5E7EB] bg-[#F8FAFC]">
                     <tr>
                       <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("professional.nom_et_prenom")}</th>
-                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("professional.e_mail")}</th>
+                      <th className="w-60 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("professional.e_mail")}</th>
                       <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("professional.role")}</th>
                       <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("client.statut")}</th>
                       <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("professional.date_d_inscription")}</th>
@@ -384,7 +384,9 @@ export default function ManagerUsersPage() {
                     {users.map((item) => (
                       <tr key={item.id} className="border-b border-[#E5E7EB] last:border-0 hover:bg-[#F9FAFB]">
                         <td className="max-w-48 break-words px-4 py-3 text-sm font-medium text-[#1F2937]">{fullName(item)}</td>
-                        <td className="max-w-56 break-all px-4 py-3 text-sm text-[#1F2937]">{item.email}</td>
+                        <td className="max-w-60 px-4 py-3 text-sm text-[#1F2937]">
+                          <span className="block truncate" title={item.email}>{item.email}</span>
+                        </td>
                         <td className="px-4 py-3"><StatusBadge variant={roleVariant(item.role)} label={roleLabel(item.role)} /></td>
                         <td className="px-4 py-3"><StatusBadge variant={item.is_active ? 'success' : 'danger'} label={item.is_active ? t("professional.actif") : t("professional.desactive")} /></td>
                         <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-600">{formatDate(item.date_joined)}</td>
