@@ -101,8 +101,10 @@ class Tfe83PaymentsAndCancellationTests(ReservationTestDataMixin, TestCase):
         self.assertNotEqual(reservation.status, Reservation.Status.CONFIRMEE)
         self.assertFalse(Payment.objects.filter(reservation=reservation, status=Payment.Status.REUSSI).exists())
 
-    def test_10_successful_stripe_payment_confirms_reservation(self):
+    @patch("payments.services.webhooks.assert_stripe_deposit_authorized")
+    def test_10_successful_stripe_payment_confirms_reservation(self, _verify):
         reservation = self._create_reservation(status=Reservation.Status.EN_ATTENTE_PAIEMENT)
+        Deposit.objects.create(reservation=reservation, mode=Deposit.Mode.STRIPE_TEST, amount=reservation.deposit_amount, currency="EUR", status=Deposit.Status.AUTORISEE, authorized_at=timezone.now())
         payment = Payment.objects.create(
             reservation=reservation,
             provider=Payment.Provider.STRIPE,

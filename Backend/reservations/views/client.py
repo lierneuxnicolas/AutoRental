@@ -20,6 +20,7 @@ from payments.services import (
     create_or_reuse_payment_intent,
     sync_reservation_payment_from_stripe,
 )
+from payments.services.deposits import cancel_unpaid_stripe_deposit
 from rest_framework import generics, serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -574,6 +575,13 @@ class ReservationClientDepositAuthorizeView(generics.GenericAPIView):
         self.check_object_permissions(self.request, reservation)
         return reservation
 
+    def delete(self, request, *args, **kwargs):
+        try:
+            cancel_unpaid_stripe_deposit(reservation=self.get_object())
+        except DepositAuthorizationError as exc:
+            return Response({"code": exc.code, "message": exc.message}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
     @extend_schema(
         tags=["Reservations"],
         description=(
@@ -612,7 +620,7 @@ class ReservationClientDepositAuthorizeView(generics.GenericAPIView):
         deposit = result["deposit"]
         updated_reservation = result["reservation"]
         response_data = {
-            "message": "Caution preautorisee.",
+            "message": "Caution preautorisee." if deposit.status == "AUTORISEE" else "Caution en attente de confirmation Stripe.",
             "reservation": updated_reservation,
             "deposit_id": deposit.id,
             "deposit_mode": deposit.mode,

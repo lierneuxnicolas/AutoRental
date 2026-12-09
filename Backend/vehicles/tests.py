@@ -807,6 +807,63 @@ class VehicleManagementTests(VehicleTestDataMixin, TestCase):
 		self.assertEqual(self.category_active.daily_rate, Decimal("91.00"))
 		self.assertEqual(response.data["category_daily_rate"], "91.00")
 
+	def test_withdrawal_rejects_vehicle_marked_rented(self):
+		self.vehicle_active.status = Vehicle.Status.LOUE
+		self.vehicle_active.save(update_fields=["status"])
+		self.client_api.force_authenticate(self.manager_user)
+		url = f"/api/v1/management/vehicles/{self.vehicle_active.id}/"
+
+		response = self.client_api.patch(url, {"is_active": False}, format="json")
+
+		self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+		self.assertEqual(response.data["code"], "VEHICLE_RENTAL_IN_PROGRESS")
+		self.vehicle_active.refresh_from_db()
+		self.assertTrue(self.vehicle_active.is_active)
+
+	def test_withdrawal_rejects_active_reservation_outside_planned_hours(self):
+		reservation = self._create_future_reservation(Reservation.Status.EN_COURS)
+		self.client_api.force_authenticate(self.manager_user)
+		url = f"/api/v1/management/vehicles/{self.vehicle_active.id}/"
+		now = timezone.now()
+		for offset in (timedelta(minutes=10), timedelta(hours=-3)):
+			with self.subTest(offset=offset):
+				start_at = now + offset
+				Reservation.objects.filter(pk=reservation.pk).update(
+					start_at=start_at, end_at=start_at + timedelta(hours=1),
+				)
+				response = self.client_api.patch(url, {"is_active": False}, format="json")
+				self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+				self.assertEqual(response.data["code"], "VEHICLE_RENTAL_IN_PROGRESS")
+		self.vehicle_active.refresh_from_db()
+		reservation.refresh_from_db()
+		self.assertTrue(self.vehicle_active.is_active)
+		self.assertEqual(reservation.status, Reservation.Status.EN_COURS)
+
+	def test_withdrawal_flags_future_confirmed_reservation_and_notifies_manager(self):
+		reservation = self._create_future_reservation(Reservation.Status.CONFIRMEE)
+		self.client_api.force_authenticate(self.manager_user)
+		url = f"/api/v1/management/vehicles/{self.vehicle_active.id}/"
+
+		with self.captureOnCommitCallbacks(execute=True):
+			response = self.client_api.patch(url, {"is_active": False}, format="json")
+
+		self.assertEqual(response.status_code, status.HTTP_200_OK)
+		self.vehicle_active.refresh_from_db()
+		reservation.refresh_from_db()
+		self.assertFalse(self.vehicle_active.is_active)
+		self.assertEqual(reservation.status, Reservation.Status.REAFFECTATION_REQUIRED)
+		self.assertTrue(Notification.objects.filter(
+			notification_type=Notification.NotificationType.RESERVATION_REASSIGNMENT_REQUIRED,
+			related_object_id=reservation.id,
+			user=self.manager_user,
+		).exists())
+		self.assertEqual(
+			self.client_api.patch(url, {"is_active": True}, format="json").status_code,
+			status.HTTP_200_OK,
+		)
+		self.vehicle_active.refresh_from_db()
+		self.assertTrue(self.vehicle_active.is_active)
+
 	def test_status_update_success(self):
 		self.client_api.force_authenticate(self.manager_user)
 		url = f"/api/v1/management/vehicles/{self.vehicle_active.id}/status/"

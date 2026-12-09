@@ -353,7 +353,21 @@ class ReservationManagementDetailSerializer(serializers.ModelSerializer):
         return deposits[0] if deposits else None
 
     def get_deposit_status(self, obj) -> str | None:
-        return getattr(self._get_current_deposit(obj), "status", None)
+        deposit = self._get_current_deposit(obj)
+        if not deposit:
+            return None
+        if deposit.mode == Deposit.Mode.STRIPE_TEST and deposit.status == Deposit.Status.LIBEREE and deposit.stripe_payment_intent_id:
+            from payments.models import StripeEvent
+
+            payload = StripeEvent.objects.filter(
+                event_type="payment_intent.canceled",
+                payload__data__object__id=deposit.stripe_payment_intent_id,
+            ).values_list("payload", flat=True).first()
+            if payload:
+                intent = payload["data"]["object"]
+                if "latest_charge" in intent and intent["latest_charge"] is None:
+                    return Deposit.Status.ANNULEE
+        return deposit.status
 
     def get_return_charges_editable(self, obj) -> bool:
         if obj.status != Reservation.Status.A_CONTROLER:

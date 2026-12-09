@@ -19,6 +19,7 @@ from vehicles.models import Vehicle
 from vehicles.services import AvailabilityValidationError, is_vehicle_available
 
 from payments.models import Deposit, Payment
+from payments.services.deposits import DepositAuthorizationError, assert_stripe_deposit_authorized
 
 ALLOWED_PAYMENT_METHOD_TYPES = ["card", "bancontact"]
 # La version permet de changer de clé d’idempotence si la configuration évolue.
@@ -144,12 +145,12 @@ def _assert_deposit_authorized(reservation: Reservation) -> None:
     now = timezone.now()
     deposit = (
         Deposit.objects.select_for_update()
-        .filter(reservation=reservation, status=Deposit.Status.AUTORISEE)
+        .filter(reservation=reservation, status=Deposit.Status.AUTORISEE, mode=Deposit.Mode.STRIPE_TEST)
         .order_by("-authorized_at", "-created_at")
         .first()
     )
 
-    if deposit is None:
+    if deposit is None or deposit.amount != reservation.deposit_amount or deposit.currency != "EUR":
         _raise_payment_intent_error(
             "DEPOSIT_NOT_AUTHORIZED",
             "Une caution AUTORISEE est requise avant le paiement.",
@@ -160,6 +161,10 @@ def _assert_deposit_authorized(reservation: Reservation) -> None:
             "DEPOSIT_AUTHORIZATION_EXPIRED",
             "La preautorisation de caution a expire.",
         )
+    try:
+        assert_stripe_deposit_authorized(deposit)
+    except DepositAuthorizationError as exc:
+        _raise_payment_intent_error(exc.code, exc.message)
 
 
 def _recalculate_payable_amount(reservation: Reservation) -> Decimal:
@@ -206,6 +211,8 @@ def _find_reusable_payment(*, reservation: Reservation, amount: Decimal) -> Paym
                 Payment.Status.EN_ATTENTE,
                 Payment.Status.ACTION_REQUISE,
                 Payment.Status.TRAITEMENT,
+                Payment.Status.ECHOUE,
+                Payment.Status.ANNULE,
             ],
             stripe_payment_intent_id__isnull=False,
         )
@@ -229,7 +236,7 @@ def _configure_stripe() -> None:
     stripe.api_key = stripe_secret_key
 
 
-def _create_payment_intent(*, reservation: Reservation, payment: Payment, amount: Decimal):
+def _create_payment_intent(*, reservation: Reservation, payment: Payment, amount: Decimal, replaces=None):
     client_user = getattr(getattr(reservation, "client", None), "user", None)
     metadata = {
         "reservation_id": str(reservation.id),
@@ -241,13 +248,16 @@ def _create_payment_intent(*, reservation: Reservation, payment: Payment, amount
         "purpose": "rental_payment",
     }
 
+    idempotency_key = _build_idempotency_key(reservation_id=reservation.id, amount=amount)
+    if replaces is not None:
+        idempotency_key = f"{idempotency_key}-replace-{replaces.pk}"
     try:
         return stripe.PaymentIntent.create(
             amount=_amount_to_minor_units(amount),
             currency="eur",
             payment_method_types=ALLOWED_PAYMENT_METHOD_TYPES,
             metadata=metadata,
-            idempotency_key=_build_idempotency_key(reservation_id=reservation.id, amount=amount),
+            idempotency_key=idempotency_key,
         )
     except stripe.error.APIConnectionError:
         _raise_payment_intent_error(
@@ -311,6 +321,7 @@ def create_or_reuse_payment_intent(
             Reservation.Status.BROUILLON,
             Reservation.Status.EN_ATTENTE_CAUTION,
             Reservation.Status.EN_ATTENTE_PAIEMENT,
+            Reservation.Status.PAIEMENT_ECHOUE,
         }:
             _raise_payment_intent_error(
                 "RESERVATION_STATUS_NOT_COMPATIBLE",
@@ -352,6 +363,8 @@ def create_or_reuse_payment_intent(
                     details={"stripe_error": str(exc)},
                 )
 
+            if existing_pi.status == "succeeded":
+                return {"client_secret": existing_pi.client_secret, "payment_id": reusable_payment.id}
             if _is_reusable_stripe_status(existing_pi.status):
                 if _matches_allowed_payment_method_types(existing_pi):
                     reusable_payment.status = _status_from_stripe(existing_pi.status)
@@ -379,6 +392,7 @@ def create_or_reuse_payment_intent(
             reservation=reservation_locked,
             payment=payment,
             amount=payable_amount,
+            replaces=reusable_payment,
         )
 
         payment.status = _status_from_stripe(payment_intent.status)

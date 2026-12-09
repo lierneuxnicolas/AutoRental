@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import stripe
@@ -154,6 +155,12 @@ class PaymentsModelValidationTests(TestCase):
 
 class StripeWebhookBusinessProcessingTests(TestCase):
 	def setUp(self):
+		verifier = patch("payments.services.webhooks.assert_stripe_deposit_authorized")
+		verifier.start()
+		self.addCleanup(verifier.stop)
+		cleanup = patch("payments.services.webhooks.cancel_unpaid_stripe_deposit")
+		cleanup.start()
+		self.addCleanup(cleanup.stop)
 		self.roles = ensure_roles()
 		self.client_user = create_user(
 			email="stripe-client@example.com",
@@ -253,7 +260,9 @@ class StripeWebhookBusinessProcessingTests(TestCase):
 			mode=Deposit.Mode.STRIPE_TEST,
 			amount=Decimal("300.00"),
 			currency="EUR",
-			status=Deposit.Status.CREE,
+			status=Deposit.Status.AUTORISEE,
+			stripe_payment_intent_id="pi_deposit_test_123",
+			authorized_at=timezone.now(),
 		)
 
 	def _build_event(self, event_id, event_type, **object_overrides):
@@ -566,19 +575,22 @@ class StripeWebhookBusinessProcessingTests(TestCase):
 		self.assertEqual(Notification.objects.filter(notification_type="PAYMENT_FAILED").count(), 1)
 
 	def test_deposit_authorization_webhook_marks_deposit_authorized_and_is_idempotent(self):
+		Deposit.objects.filter(pk=self.deposit.pk).update(status=Deposit.Status.EN_ATTENTE, authorized_at=None)
 		self.reservation.status = Reservation.Status.BROUILLON
 		self.reservation.save(update_fields=["status", "updated_at"])
-		event = self._build_deposit_event("evt_deposit_authorized", "payment_intent.amount_capturable_updated")
-
-		process_stripe_event(event)
-		process_stripe_event(event)
+		event = self._build_deposit_event("evt_deposit_authorized", "payment_intent.amount_capturable_updated", status="requires_capture")
+		with patch("payments.services.webhooks.retrieve_stripe_test_deposit", return_value=SimpleNamespace(
+			status="requires_capture", livemode=False, capture_method="manual", currency="eur", amount_capturable=30000,
+		)):
+			process_stripe_event(event)
+			process_stripe_event(event)
 
 		self.deposit.refresh_from_db()
 		self.reservation.refresh_from_db()
 		self.assertEqual(self.deposit.status, Deposit.Status.AUTORISEE)
 		self.assertIsNotNone(self.deposit.authorized_at)
 		self.assertIsNone(self.deposit.released_at)
-		self.assertEqual(self.reservation.status, Reservation.Status.EN_ATTENTE_PAIEMENT)
+		self.assertEqual(self.reservation.status, Reservation.Status.BROUILLON)
 		self.assertEqual(StripeEvent.objects.filter(stripe_event_id="evt_deposit_authorized", processed=True).count(), 1)
 		self.assertEqual(SystemLog.objects.filter(action="DEPOSIT_AUTHORIZED", user=self.client_user).count(), 1)
 
@@ -782,8 +794,13 @@ class DepositAuthorizationNotificationTests(TestCase):
 		stored_event = StripeEvent.objects.get(stripe_event_id="evt_unknown_type")
 		self.assertTrue(stored_event.processed)
 
+	@patch("payments.services.webhooks.assert_stripe_deposit_authorized")
 	@patch("payments.services.webhooks.activate_vehicle_access", side_effect=RuntimeError("access temporarily unavailable"))
-	def test_local_error_then_retry_succeeds(self, mocked_invoice):
+	def test_local_error_then_retry_succeeds(self, mocked_invoice, _verify):
+		Deposit.objects.create(
+			reservation=self.reservation, mode=Deposit.Mode.STRIPE_TEST, amount=self.reservation.deposit_amount,
+			status=Deposit.Status.AUTORISEE, authorized_at=timezone.now(),
+		)
 		event = self._build_event("evt_retry_flow", "payment_intent.succeeded")
 
 		with self.assertRaisesMessage(RuntimeError, "access temporarily unavailable"):
@@ -806,7 +823,12 @@ class DepositAuthorizationNotificationTests(TestCase):
 		self.assertEqual(self.reservation.status, Reservation.Status.CONFIRMEE)
 		self.assertEqual(self.vehicle.status, Vehicle.Status.RESERVE)
 
-	def test_success_processing_is_atomic_on_local_error(self):
+	@patch("payments.services.webhooks.assert_stripe_deposit_authorized")
+	def test_success_processing_is_atomic_on_local_error(self, _verify):
+		Deposit.objects.create(
+			reservation=self.reservation, mode=Deposit.Mode.STRIPE_TEST, amount=self.reservation.deposit_amount,
+			status=Deposit.Status.AUTORISEE, authorized_at=timezone.now(),
+		)
 		event = self._build_event("evt_atomic", "payment_intent.succeeded")
 
 		with patch("payments.services.webhooks._notify_once", side_effect=RuntimeError("notif down")):
@@ -1008,7 +1030,12 @@ class StripeWebhookEndpointTests(TestCase):
 		self.assertEqual(second.status_code, status.HTTP_200_OK)
 		self.assertEqual(StripeEvent.objects.filter(stripe_event_id="evt_duplicate").count(), 1)
 
-	def test_payment_intent_succeeded_realistic_payload_processes_successfully(self):
+	@patch("payments.services.webhooks.assert_stripe_deposit_authorized")
+	def test_payment_intent_succeeded_realistic_payload_processes_successfully(self, _verify):
+		Deposit.objects.create(
+			reservation=self.reservation, mode=Deposit.Mode.STRIPE_TEST, amount=self.reservation.deposit_amount,
+			status=Deposit.Status.AUTORISEE, authorized_at=timezone.now(),
+		)
 		event_payload = {
 			"id": "evt_3U1BIPEFUqNLOdAL0DeXthM6",
 			"type": "payment_intent.succeeded",
@@ -1094,6 +1121,9 @@ class StripeWebhookEndpointTests(TestCase):
 
 class StripeWebhookInvoiceNotificationTests(TestCase):
 	def setUp(self):
+		verifier = patch("payments.services.webhooks.assert_stripe_deposit_authorized")
+		verifier.start()
+		self.addCleanup(verifier.stop)
 		self.roles = ensure_roles()
 		self.client_user = create_user(
 			email="invoice-client@example.com",
@@ -1179,6 +1209,8 @@ class StripeWebhookInvoiceNotificationTests(TestCase):
 			status=Payment.Status.EN_ATTENTE,
 			stripe_payment_intent_id="pi_test_invoice_notifications",
 		)
+
+		Deposit.objects.create(reservation=self.reservation, mode=Deposit.Mode.STRIPE_TEST, amount=self.reservation.deposit_amount, currency="EUR", status=Deposit.Status.AUTORISEE, authorized_at=timezone.now())
 
 	def _build_event(self, event_id, event_type):
 		amount_minor = int((self.payment.amount * Decimal(100)).quantize(Decimal(1)))

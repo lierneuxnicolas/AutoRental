@@ -717,6 +717,19 @@ def unlock_vehicle(
                 vehicle_access=vehicle_access_locked,
             )
 
+            if reservation_locked.status == Reservation.Status.CONFIRMEE:
+                from payments.models import Deposit
+                from payments.services.deposits import DepositAuthorizationError, assert_stripe_deposit_authorized
+
+                deposit = reservation_locked.deposits.filter(mode=Deposit.Mode.STRIPE_TEST).order_by("-id").first()
+                if deposit:
+                    if deposit.status not in {Deposit.Status.AUTORISEE, Deposit.Status.EXPIREE}:
+                        _raise_vehicle_access_error("DEPOSIT_NOT_AUTHORIZED", "La caution Stripe n'est pas préautorisée.", http_status=409)
+                    try:
+                        assert_stripe_deposit_authorized(deposit)
+                    except DepositAuthorizationError as exc:
+                        _raise_vehicle_access_error(exc.code, exc.message, http_status=409)
+
             unlocked_at = timezone.now()
             vehicle_access_locked.lock_state = VehicleAccess.LockState.UNLOCKED
             vehicle_access_locked.last_unlocked_at = unlocked_at

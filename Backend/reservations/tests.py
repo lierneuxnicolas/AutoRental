@@ -3408,7 +3408,7 @@ class ReservationDepositAuthorizationTests(ReservationTestDataMixin, TestCase):
 		mocked_create.return_value = SimpleNamespace(
 			id="pi_dep_123",
 			client_secret="dep_secret_123",
-			charges=SimpleNamespace(data=[]),
+			status="requires_payment_method",
 		)
 
 		with self.settings(STRIPE_SECRET_KEY="sk_test_123"):
@@ -3416,6 +3416,9 @@ class ReservationDepositAuthorizationTests(ReservationTestDataMixin, TestCase):
 
 		self.assertEqual(response.status_code, status.HTTP_200_OK)
 		self.assertEqual(response.data["client_secret"], "dep_secret_123")
+		self.assertEqual(response.data["deposit_status"], Deposit.Status.EN_ATTENTE)
+		self.assertIsNone(response.data["authorized_at"])
+		self.assertFalse(Notification.objects.filter(notification_type="DEPOSIT_AUTHORIZED").exists())
 		self.assertEqual(response.data["stripe_payment_intent_id"], "pi_dep_123")
 		mocked_create.assert_called_once()
 		mocked_modify.assert_not_called()
@@ -3485,6 +3488,9 @@ class ReservationDepositAuthorizationTests(ReservationTestDataMixin, TestCase):
 class ReservationPaymentIntentTests(ReservationTestDataMixin, TestCase):
 	def setUp(self):
 		self.client_api = APIClient()
+		verifier = patch("payments.services.payment_intents.assert_stripe_deposit_authorized")
+		verifier.start()
+		self.addCleanup(verifier.stop)
 
 	def _payment_intent_url(self, reservation_id):
 		return reverse("reservations:reservation-payment-intent", kwargs={"pk": reservation_id})
@@ -3492,7 +3498,8 @@ class ReservationPaymentIntentTests(ReservationTestDataMixin, TestCase):
 	def _create_authorized_deposit(self, reservation):
 		return Deposit.objects.create(
 			reservation=reservation,
-			mode=Deposit.Mode.SIMULATED,
+			mode=Deposit.Mode.STRIPE_TEST,
+			stripe_payment_intent_id=f"pi_deposit_{reservation.pk}",
 			amount=reservation.deposit_amount,
 			currency="EUR",
 			status=Deposit.Status.AUTORISEE,

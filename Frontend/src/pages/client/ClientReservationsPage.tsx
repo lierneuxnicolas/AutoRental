@@ -262,7 +262,7 @@ export default function ClientReservationsPage() {
                         <span className="font-semibold">{t('client.date_de_creation')}</span> {formatDateTime(reservation.created_at)}
                       </p>
                     </div>
-                    <StatusBadge variant={status.variant} label={clientDisplay(t, status.label)} />
+                    <StatusBadge variant={status.variant} label={t(status.labelKey)} />
                   </div>
                 }
               >

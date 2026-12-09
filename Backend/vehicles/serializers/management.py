@@ -9,8 +9,10 @@ from rest_framework import serializers
 from inspections.models import Damage, Inspection, InspectionPhoto
 from inspections.serializers import InspectionPhotoCreateSerializer
 from interventions.models import Intervention
+from reservations.models import Reservation
 from vehicles.models import Brand, ParkingSpace, Vehicle, VehicleCategory, VehicleEquipment
 from vehicles.serializers.public import VehiclePhotoPublicSerializer
+from vehicles.services.reassignment import flag_future_reservations_for_reassignment
 
 
 def _normalize_registration(value: str) -> str:
@@ -314,7 +316,20 @@ class VehicleManagementWriteSerializer(serializers.ModelSerializer):
 
 		return vehicle
 
+	@transaction.atomic
 	def update(self, instance, validated_data):
+		instance = Vehicle.objects.select_for_update().get(pk=instance.pk)
+		withdrawing = instance.is_active and validated_data.get("is_active") is False
+		if withdrawing and (
+			instance.status == Vehicle.Status.LOUE
+			or Reservation.objects.filter(vehicle=instance, status=Reservation.Status.EN_COURS).exists()
+		):
+			raise serializers.ValidationError({
+				"is_active": "Impossible de retirer un véhicule pendant une location en cours.",
+				"code": "VEHICLE_RENTAL_IN_PROGRESS",
+			})
+		if withdrawing:
+			flag_future_reservations_for_reassignment(instance)
 		daily_rate = validated_data.pop("category_daily_rate", None)
 		vehicle = super().update(instance, validated_data)
 		self._save_category_daily_rate(vehicle, daily_rate)

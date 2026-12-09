@@ -25,6 +25,13 @@ from vehicles.models import Vehicle
 from vehicles.services import AvailabilityValidationError, is_vehicle_available
 
 from payments.models import Deposit, Payment, Refund, StripeEvent
+from payments.services.deposits import (
+    DepositAuthorizationError,
+    assert_stripe_deposit_authorized,
+    cancel_unpaid_stripe_deposit,
+    record_stripe_deposit_authorization,
+    retrieve_stripe_test_deposit,
+)
 
 SUPPORTED_STRIPE_EVENT_TYPES = {
     "payment_intent.amount_capturable_updated",
@@ -45,6 +52,7 @@ SENSITIVE_PAYLOAD_KEYS = {
     "expiry",
     "pin",
     "secret_key",
+    "client_secret",
 }
 
 
@@ -69,25 +77,6 @@ def _safe_log_payment_result(*, action: str, level: str | SystemLog.Level, payme
         )
     except Exception:
         # Logging failures must not impact Stripe webhook business processing.
-        return
-
-
-def _safe_log_deposit_result(*, action: str, level: str | SystemLog.Level, deposit: Deposit, reservation: Reservation, user, suffix: str = "") -> None:
-    try:
-        message = (
-            f"Deposit id={deposit.id}, reservation={reservation.reference} (id={reservation.id}), "
-            f"amount={deposit.amount} {deposit.currency}."
-        )
-        if suffix:
-            message = f"{message} {suffix}"
-
-        create_system_log(
-            user=user,
-            action=action,
-            message=message,
-            level=level,
-        )
-    except Exception:
         return
 
 
@@ -259,15 +248,6 @@ def _get_payment_intent_purpose(payment_intent: dict[str, Any]) -> str:
     return str(purpose).strip().lower() if purpose is not None else ""
 
 
-def _get_deposit_identifier(metadata: dict[str, Any]) -> int | None:
-    deposit_id = metadata.get("deposit_id")
-    try:
-        parsed = int(deposit_id)
-    except (TypeError, ValueError):
-        return None
-    return parsed if parsed > 0 else None
-
-
 def _validate_payment_metadata(*, payment: Payment, metadata: dict[str, Any]) -> None:
     reservation_id = metadata.get("reservation_id")
     payment_id = metadata.get("payment_id")
@@ -298,12 +278,6 @@ def _payment_terminal_state_matches_event(*, payment: Payment, event_type: str) 
     )
 
 
-def _deposit_terminal_state_matches_event(*, deposit: Deposit, event_type: str) -> bool:
-    return (
-        event_type == "payment_intent.amount_capturable_updated" and deposit.status == Deposit.Status.AUTORISEE
-    )
-
-
 def _validate_deposit_metadata(*, deposit: Deposit, metadata: dict[str, Any]) -> None:
     deposit_id = metadata.get("deposit_id")
     if deposit_id not in (None, "", str(deposit.id)):
@@ -321,49 +295,6 @@ def _validate_deposit_amount_and_currency(*, deposit: Deposit, payment_intent: d
     stripe_currency = _parse_stripe_currency(payment_intent.get("currency"))
     if stripe_currency != deposit.currency:
         raise StripeWebhookProcessingError("Stripe currency mismatch.")
-
-
-def _handle_deposit_authorized(*, deposit: Deposit, reservation: Reservation, payment_intent: dict[str, Any]) -> None:
-    if deposit.status in {Deposit.Status.AUTORISEE, Deposit.Status.A_VERIFIER, Deposit.Status.CAPTUREE, Deposit.Status.LIBEREE}:
-        return
-
-    _validate_deposit_amount_and_currency(deposit=deposit, payment_intent=payment_intent)
-
-    now = timezone.now()
-    deposit.status = Deposit.Status.AUTORISEE
-    if deposit.authorized_at is None:
-        deposit.authorized_at = now
-    deposit.failed_at = None
-    deposit.captured_at = None
-    deposit.released_at = None
-    deposit.authorization_expires_at = None
-    deposit_id = payment_intent.get("id")
-    if deposit_id and not deposit.stripe_payment_intent_id:
-        deposit.stripe_payment_intent_id = str(deposit_id)
-    deposit.save(
-        update_fields=[
-            "status",
-            "authorized_at",
-            "failed_at",
-            "captured_at",
-            "released_at",
-            "authorization_expires_at",
-            "stripe_payment_intent_id",
-            "updated_at",
-        ]
-    )
-
-    if reservation.status == Reservation.Status.BROUILLON:
-        reservation.status = Reservation.Status.EN_ATTENTE_PAIEMENT
-        reservation.save(update_fields=["status", "updated_at"])
-
-    _safe_log_deposit_result(
-        action="DEPOSIT_AUTHORIZED",
-        level=SystemLog.Level.INFO,
-        deposit=deposit,
-        reservation=reservation,
-        user=reservation.client.user,
-    )
 
 
 def _is_profile_still_valid(reservation: Reservation) -> bool:
@@ -455,9 +386,22 @@ def _handle_success(
         Reservation.Status.EN_ATTENTE_PAIEMENT,
         Reservation.Status.PAIEMENT_ECHOUE,
     }
-    if not valid_profile or not compatible or not available or not payable_status:
+    deposit = Deposit.objects.select_for_update().filter(
+        reservation=reservation, mode=Deposit.Mode.STRIPE_TEST, status=Deposit.Status.AUTORISEE,
+    ).order_by("-authorized_at", "-id").first()
+    deposit_valid = False
+    if deposit and deposit.amount == reservation.deposit_amount and deposit.currency == "EUR" and payable_status:
+        try:
+            assert_stripe_deposit_authorized(deposit)
+            deposit_valid = True
+        except DepositAuthorizationError as exc:
+            if exc.code in {"STRIPE_UNAVAILABLE", "STRIPE_NOT_CONFIGURED"}:
+                raise
+    if not valid_profile or not compatible or not available or not payable_status or not deposit_valid:
         failure_code = "AVAILABILITY_CONFLICT" if not available else "ELIGIBILITY_CONFLICT"
         reason = CONFLICT_REFUND_REASON if not available else "Conditions de reservation non remplies apres paiement"
+        if payable_status and not deposit_valid:
+            reason = "Caution Stripe non autorisee apres paiement"
         payment.status = Payment.Status.ECHOUE
         payment.failed_at = timezone.now()
         payment.succeeded_at = None
@@ -689,39 +633,48 @@ def _apply_payment_intent_event(*, event_type: str, payment_intent: dict[str, An
         return
 
     if event_type == "payment_intent.payment_failed":
+        if payment.status == Payment.Status.REUSSI:
+            return
+        cancel_unpaid_stripe_deposit(reservation=reservation)
         _handle_failed(payment=payment, reservation=reservation, payment_intent=payment_intent)
         return
 
     if event_type == "payment_intent.canceled":
+        if payment.status == Payment.Status.REUSSI:
+            return
+        cancel_unpaid_stripe_deposit(reservation=reservation)
         payment.failure_code = _clean_failure_text(payment_intent.get("cancellation_reason"))
         _handle_canceled(payment=payment, reservation=reservation)
 
 
 def _apply_deposit_event(*, event_type: str, payment_intent: dict[str, Any]) -> None:
-    if event_type != "payment_intent.amount_capturable_updated":
+    if event_type not in {"payment_intent.amount_capturable_updated", "payment_intent.canceled"}:
         return
 
-    metadata = _get_object_metadata(payment_intent)
-    deposit_id = _get_deposit_identifier(metadata)
-    stripe_payment_intent_id = payment_intent.get("id")
-
-    deposit_queryset = Deposit.objects.select_for_update().select_related("reservation", "reservation__client", "reservation__client__user")
-    deposit = None
-    if deposit_id is not None:
-        deposit = deposit_queryset.filter(pk=deposit_id).first()
-    if deposit is None and stripe_payment_intent_id:
-        deposit = deposit_queryset.filter(stripe_payment_intent_id=stripe_payment_intent_id).first()
-    if deposit is None:
+    intent_id = payment_intent.get("id")
+    if not intent_id:
         return
 
-    reservation = Reservation.objects.select_for_update().select_related("client", "client__user", "vehicle").get(pk=deposit.reservation_id)
-
-    _validate_deposit_metadata(deposit=deposit, metadata=metadata)
-
-    if _deposit_terminal_state_matches_event(deposit=deposit, event_type=event_type):
+    candidate = Deposit.objects.filter(stripe_payment_intent_id=intent_id, mode=Deposit.Mode.STRIPE_TEST).first()
+    if not candidate:
+        return
+    reservation = Reservation.objects.select_for_update().get(pk=candidate.reservation_id)
+    deposit = Deposit.objects.select_for_update().get(pk=candidate.pk)
+    if deposit.status not in {Deposit.Status.EN_ATTENTE, Deposit.Status.AUTORISEE}:
         return
 
-    _handle_deposit_authorized(deposit=deposit, reservation=reservation, payment_intent=payment_intent)
+    _validate_deposit_metadata(deposit=deposit, metadata=_get_object_metadata(payment_intent))
+    if event_type == "payment_intent.canceled" and payment_intent.get("status") == "canceled":
+        deposit.status = Deposit.Status.EXPIREE if deposit.status == Deposit.Status.AUTORISEE else Deposit.Status.ANNULEE
+        deposit.save(update_fields=["status", "updated_at"])
+        return
+    if payment_intent.get("status") != "requires_capture":
+        return
+    _validate_deposit_amount_and_currency(deposit=deposit, payment_intent=payment_intent)
+    intent = retrieve_stripe_test_deposit(deposit)
+    if intent.status != "requires_capture":
+        return
+    record_stripe_deposit_authorization(reservation=reservation, deposit=deposit, intent=intent)
 
 
 def _apply_refund_event(*, event_object: dict[str, Any]) -> None:

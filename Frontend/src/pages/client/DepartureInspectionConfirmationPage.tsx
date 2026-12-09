@@ -14,6 +14,7 @@ import { getVehicleById } from '../../services/vehicleService'
 import { getReservationById } from '../../services/reservationService'
 import type { Inspection } from '../../types/inspection'
 import { resolveMediaUrl } from '../../utils/media'
+import { isDepositRenewalRequired } from '../../utils/stripeReservationCheckout'
 
 type ApiErrorPayload = {
   detail?: string
@@ -76,6 +77,7 @@ export default function DepartureInspectionConfirmationPage() {
 
   const [confirmedInspection, setConfirmedInspection] = useState<Inspection | null>(null)
   const [completionFailedMessage, setCompletionFailedMessage] = useState<string | null>(null)
+  const [depositNeedsRenewal, setDepositNeedsRenewal] = useState(false)
   const [isAwaitingAutoCompletion, setIsAwaitingAutoCompletion] = useState(false)
 
   const reservationQuery = useQuery({
@@ -120,7 +122,10 @@ export default function DepartureInspectionConfirmationPage() {
       await reservationQuery.refetch()
     },
     onError: (error) => {
-      setCompletionFailedMessage(toErrorMessage(error))
+      const code = (error as AxiosError<ApiErrorPayload>).response?.data?.code
+      const renew = isDepositRenewalRequired(code)
+      setDepositNeedsRenewal(renew)
+      setCompletionFailedMessage(renew ? t('stripeCheckout.pickupBlocked') : toErrorMessage(error))
     },
     onSettled: () => {
       setIsAwaitingAutoCompletion(false)
@@ -202,10 +207,15 @@ export default function DepartureInspectionConfirmationPage() {
           <ReservationProgressBanner className="mb-6 sm:mb-8" steps={steps} />
         </div>
         <Alert className="mb-4" variant="danger" title={t('client.confirmation_impossible')} message={clientDisplay(t, confirmationError)} />
-        <div className="flex justify-center">
+        <div className="flex flex-wrap justify-center gap-2">
           <Link to={`/client/reservations/${reservationId}/departure-inspection/vehicle-state`}>
             <Button variant="secondary">{t('client.retour_a_l_etape_etat_du_vehicule')}</Button>
           </Link>
+          {depositNeedsRenewal ? (
+            <Link to={`/payment?reservationId=${reservationId}&renewDeposit=1&step=confirmation`}>
+              <Button>{t('stripeCheckout.renewDeposit')}</Button>
+            </Link>
+          ) : null}
         </div>
       </section>
     )

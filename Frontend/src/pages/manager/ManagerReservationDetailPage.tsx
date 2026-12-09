@@ -1,3 +1,4 @@
+import { getReservationStatusUi } from '../../utils/reservationStatus'
 import { professionalDisplay } from '../../i18n/professionalDisplay'
 import { clientLocale } from '../../i18n/clientDisplay'
 import { useTranslation } from 'react-i18next'
@@ -23,7 +24,6 @@ import type {
   ManagementInspection,
   ReservationAdditionalChargeType,
   ManagementReservationStatus,
-  ReservationCancellationSource,
   ReservationDepositSettlementResponse,
   ReservationManagementClientSummary,
   ReservationManagementDetail,
@@ -38,8 +38,7 @@ interface ManagerReservationDetailPageProps {
 }
 
 function getReservationStatusLabel(
-  status: ManagementReservationStatus,
-  cancellationSource: ReservationCancellationSource | null,
+  status: Exclude<ManagementReservationStatus, 'ANNULEE'>,
 ): string {
   switch (status) {
     case 'BROUILLON':
@@ -60,10 +59,6 @@ function getReservationStatusLabel(
       return 'Réservation terminée'
     case 'NON_UTILISEE':
       return 'Réservation non utilisée'
-    case 'ANNULEE':
-      if (cancellationSource === 'CLIENT') return 'Annulée par le client'
-      if (cancellationSource === 'GESTIONNAIRE') return 'Annulée par le gestionnaire'
-      return 'Réservation annulée'
     case 'PAIEMENT_ECHOUE':
       return 'Réservation au paiement échoué'
   }
@@ -93,18 +88,11 @@ function formatNullableNumber(value: number | null | undefined, suffix = ''): st
   return `${value}${suffix}`
 }
 
-function formatGeneralCondition(value: ManagementInspection['general_condition']): string {
-  switch (value) {
-    case 'BON':
-      return 'Bon'
-    case 'A_SURVEILLER':
-      return 'À surveiller'
-    case 'MAUVAIS':
-      return 'Mauvais'
-    default:
-      return 'Non renseigné'
-  }
-}
+const generalConditionKeys = {
+  BON: 'professional.etat_general_bon',
+  A_SURVEILLER: 'professional.etat_general_a_surveiller',
+  MAUVAIS: 'professional.etat_general_mauvais',
+} as const
 
 function toErrorState(error: unknown): { title: string; message: string } {
   if (!axios.isAxiosError(error)) {
@@ -364,12 +352,14 @@ function InspectionCard({ title, inspection, onPreview }: InspectionCardProps) {
       </header>
       {inspection ? (
         <div className="space-y-2 p-2">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className={inspection.general_condition ? 'grid grid-cols-2 gap-2 sm:grid-cols-3' : 'grid grid-cols-2 gap-2'}>
             <Field label={t("professional.kilometrage")} value={formatNullableNumber(inspection?.mileage, ' km')} />
             <Field label={t("professional.carburant_energie")} value={formatNullableNumber(inspection?.energy_level_percent, ' %')} />
-            <div className="col-span-2 sm:col-span-1">
-              <Field label={t("professional.proprete_etat_general")} value={formatGeneralCondition(inspection?.general_condition)} />
-            </div>
+            {inspection.general_condition ? (
+              <div className="col-span-2 sm:col-span-1">
+                <Field label={t("professional.proprete_etat_general")} value={t(generalConditionKeys[inspection.general_condition])} />
+              </div>
+            ) : null}
           </div>
           <div className="border-t border-gray-200 pt-2">
             <h4 className="text-sm font-semibold text-black">{t("professional.photos")}</h4>
@@ -472,21 +462,22 @@ function InspectionDifferences({ departure, returned }: {
   const mileageDifference = startMileage != null && endMileage != null ? endMileage - startMileage : null
   const energyDifference = startEnergy != null && endEnergy != null ? endEnergy - startEnergy : null
   const condition = departure?.general_condition && returned?.general_condition
-    ? `${formatGeneralCondition(departure.general_condition)} → ${formatGeneralCondition(returned.general_condition)}`
-    : 'Comparaison indisponible'
+    ? `${t(generalConditionKeys[departure.general_condition])} → ${t(generalConditionKeys[returned.general_condition])}`
+    : null
+  const unavailable = t("professional.comparaison_inspections_indisponible")
   const damageComparison = departure?.status !== 'TERMINE' || returned?.status !== 'TERMINE'
-    ? 'Comparaison indisponible'
+    ? unavailable
     : returned.damages.length === 0
-      ? 'Aucun dommage déclaré au retour'
-      : 'Comparaison indisponible'
+      ? t("professional.aucun_dommage_declare_au_retour")
+      : unavailable
 
   return (
     <div className="border-t border-gray-200 pt-2">
       <h3 className="text-base font-semibold text-black">{t("professional.differences_depart_retour")}</h3>
-      <div className="mt-1 grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Field label={t("professional.kilometres_parcourus")} value={mileageDifference === null ? 'Comparaison indisponible' : mileageDifference < 0 ? `${mileageDifference} km — écart à vérifier` : `${mileageDifference} km`} />
-        <Field label={t("professional.difference_de_carburant_energie")} value={energyDifference === null ? 'Comparaison indisponible' : `${energyDifference > 0 ? '+' : ''}${energyDifference} points de %`} />
-        <Field label={t("professional.etat_general")} value={condition} />
+      <div className={condition ? 'mt-1 grid grid-cols-2 gap-2 lg:grid-cols-4' : 'mt-1 grid grid-cols-1 gap-2 sm:grid-cols-3'}>
+        <Field label={t("professional.kilometres_parcourus")} value={mileageDifference === null ? unavailable : mileageDifference < 0 ? t("professional.ecart_kilometrage_a_verifier", { distance: mileageDifference }) : `${mileageDifference} km`} />
+        <Field label={t("professional.difference_de_carburant_energie")} value={energyDifference === null ? unavailable : t("professional.ecart_energie_points", { difference: `${energyDifference > 0 ? '+' : ''}${energyDifference}` })} />
+        {condition ? <Field label={t("professional.etat_general")} value={condition} /> : null}
         <Field label={t("professional.nouveaux_degats_eventuels")} value={damageComparison} />
       </div>
     </div>
@@ -993,7 +984,9 @@ export default function ManagerReservationDetailPage({ basePath = '/manager' }: 
     return <ReservationReassignmentPanel reservation={reservation} basePath={basePath} />
   }
 
-  const reservationStatusLabel = getReservationStatusLabel(reservation.status, reservation.cancellation_source)
+  const reservationStatusLabel = reservation.status === 'ANNULEE'
+    ? t(getReservationStatusUi(reservation.status, reservation.cancellation_source).labelKey)
+    : getReservationStatusLabel(reservation.status)
   const departureInspection = reservation.departure_inspection
   const returnInspection = reservation.return_inspection
 

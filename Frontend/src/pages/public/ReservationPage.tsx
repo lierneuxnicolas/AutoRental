@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AxiosError } from 'axios'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
+import { Elements } from '@stripe/react-stripe-js'
+import StripeReservationCheckout from '../../components/reservations/StripeReservationCheckout'
 import { loadStripe } from '@stripe/stripe-js'
 import { Alert, LoadingSpinner } from '../../components/feedback'
 import Button from '../../components/ui/Button'
@@ -14,7 +15,7 @@ import { getClientDocuments, getClientProfileMe, getClientProfileProgress } from
 import { createReservation } from '../../services/reservationService'
 import { getVehicleById, simulatePrice } from '../../services/vehicleService'
 import RentalTermsCheckbox from '../../components/reservations/RentalTermsCheckbox'
-import { createReservationDeposit, createReservationPaymentIntent } from '../../services/paymentService'
+import { createReservationDeposit } from '../../services/paymentService'
 import { getReservationById } from '../../services/reservationService'
 import type { ReservationCreateRequest, ReservationCreateResponse } from '../../types/reservation'
 import type { ClientDocument, ClientProfileMe, ClientProfileProgress } from '../../types/auth'
@@ -46,7 +47,8 @@ type ReservationFlowParams = ReservationCreateRequest & {
   estimatedTotal: number
 }
 
-const stripePublishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY
+const configuredStripeKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY
+const stripePublishableKey = configuredStripeKey?.startsWith('pk_test_') ? configuredStripeKey : undefined
 const stripePromise = stripePublishableKey ? loadStripe(stripePublishableKey) : null
 
 const INSURANCE_LABELS: Record<InsuranceKey, string> = {
@@ -321,78 +323,6 @@ function buildProfileEligibility(
   }
 }
 
-interface ReservationStripePaymentFormProps {
-  isSubmitting: boolean
-  onBack: () => void
-  onSubmit: () => Promise<void>
-}
-
-function ReservationStripePaymentForm({ isSubmitting, onBack, onSubmit }: ReservationStripePaymentFormProps) {
-  const { t } = useTranslation()
-  const stripe = useStripe()
-  const elements = useElements()
-  const [paymentError, setPaymentError] = useState<string | null>(null)
-  const [isConfirming, setIsConfirming] = useState(false)
-
-  const handleSubmit = async () => {
-    if (!stripe || !elements || isSubmitting || isConfirming) {
-      return
-    }
-
-    setIsConfirming(true)
-    setPaymentError(null)
-
-    try {
-      const result = await stripe.confirmPayment({
-        elements,
-        confirmParams: {
-          return_url: window.location.href,
-        },
-        redirect: 'if_required',
-      })
-
-      if (result.error) {
-        setPaymentError("Le paiement n'a pas pu être effectué. Vérifiez votre moyen de paiement ou essayez-en un autre.")
-        return
-      }
-
-      await onSubmit()
-    } catch (error) {
-      setPaymentError(toErrorMessage(error))
-    } finally {
-      setIsConfirming(false)
-    }
-  }
-
-  return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200 bg-white p-4">
-        <PaymentElement
-          options={{
-            layout: 'tabs',
-          }}
-        />
-      </div>
-
-      {paymentError ? <Alert variant="danger" title={t("client.paiement_refuse")} message={clientDisplay(t, paymentError)} /> : null}
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
-        <Button variant="secondary" onClick={onBack} disabled={isSubmitting || isConfirming}>
-          {t("public.retour")}</Button>
-        <Button variant="danger" disabled={!stripe || isSubmitting || isConfirming} onClick={handleSubmit}>
-          {isSubmitting || isConfirming ? (
-            <span className="flex items-center justify-center gap-2">
-              <LoadingSpinner size="sm" aria-label={t("client.paiement_en_cours")} />
-              {t("public.paiement_en_cours")}</span>
-          ) : (
-            'Procéder au paiement'
-          )}
-        </Button>
-      </div>
-    </div>
-  )
-}
-
 export default function ReservationPage() {
   const { t } = useTranslation()
   const [searchParams] = useSearchParams()
@@ -406,7 +336,7 @@ export default function ReservationPage() {
   const [currentStep, setCurrentStep] = useState(1)
   const [createdReservation, setCreatedReservation] = useState<ReservationCreateResponse | null>(null)
   const [confirmedReservation, setConfirmedReservation] = useState<ReservationCreateResponse | null>(null)
-  const [paymentClientSecret, setPaymentClientSecret] = useState<string | null>(null)
+  const [preparedDepositId, setPreparedDepositId] = useState<number | null>(null)
   const [paymentSetupMessage, setPaymentSetupMessage] = useState<string | null>(null)
   const [paymentWorkflowError, setPaymentWorkflowError] = useState<string | null>(null)
   const [isPreparingPayment, setIsPreparingPayment] = useState(false)
@@ -482,9 +412,6 @@ export default function ReservationPage() {
     mutationFn: (reservationId: number) => createReservationDeposit(reservationId, { mode: 'STRIPE_TEST' }),
   })
 
-  const paymentIntentMutation = useMutation({
-    mutationFn: (reservationId: number) => createReservationPaymentIntent(reservationId),
-  })
 
   const scrollToStep = (stepNumber: number) => {
     const element = stepRefs.current[stepNumber]
@@ -505,21 +432,8 @@ export default function ReservationPage() {
     setPaymentSetupMessage(null)
 
     try {
-      const depositResult = await depositAuthorizationMutation.mutateAsync(reservationId)
-      const normalizedDepositStatus = depositResult.deposit_status.toUpperCase()
-
-      if (normalizedDepositStatus !== 'AUTORISEE' && normalizedDepositStatus !== 'VALIDE') {
-        throw new Error(depositResult.authorization_note || 'La caution Stripe a ete refusee.')
-      }
-
-      const paymentIntentResult = await paymentIntentMutation.mutateAsync(reservationId)
-
-      if (!paymentIntentResult.client_secret) {
-        throw new Error('Le backend n\'a pas retourne de client_secret Stripe.')
-      }
-
-      setPaymentClientSecret(paymentIntentResult.client_secret)
-      setPaymentSetupMessage('Paiement pret. La caution reste distincte et sera verifiee plus tard.')
+      const deposit = await depositAuthorizationMutation.mutateAsync(reservationId)
+      setPreparedDepositId(deposit.deposit_id)
     } catch (error) {
       setPaymentWorkflowError(toErrorMessage(error))
     } finally {
@@ -693,7 +607,7 @@ export default function ReservationPage() {
       return
     }
 
-    if (createdReservation || createReservationMutation.isPending || depositAuthorizationMutation.isPending || paymentIntentMutation.isPending) {
+    if (createdReservation || createReservationMutation.isPending || depositAuthorizationMutation.isPending) {
       return
     }
 
@@ -704,7 +618,6 @@ export default function ReservationPage() {
     currentStep,
     createdReservation,
     depositAuthorizationMutation.isPending,
-    paymentIntentMutation.isPending,
     rentalTermsAccepted,
     reservationPayload,
   ])
@@ -1115,7 +1028,7 @@ export default function ReservationPage() {
                       <Alert variant="danger" title={t("public.paiement_impossible")} message={clientDisplay(t, paymentWorkflowError)} />
                     ) : !rentalTermsAccepted ? (
                       <RentalTermsCheckbox checked={false} onChange={(checked) => setAcceptedRentalTermsKey(checked ? rentalTermsKey : null)} />
-                    ) : !createdReservation || !paymentClientSecret ? (
+                    ) : !createdReservation || !preparedDepositId ? (
                       <Alert
                         variant="info"
                         title={t("professional.preparation_en_cours")}
@@ -1135,29 +1048,11 @@ export default function ReservationPage() {
 
                         <Elements
                           stripe={stripePromise}
-                          options={{
-                            clientSecret: paymentClientSecret,
-                            locale: stripeLocale(),
-                            appearance: {
-                              theme: 'stripe',
-                              variables: {
-                                colorPrimary: '#2563EB',
-                                colorBackground: '#FFFFFF',
-                                colorText: '#1F2937',
-                                colorDanger: '#EF4444',
-                                fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-                                borderRadius: '16px',
-                              },
-                              rules: {
-                                '.Input': {
-                                  border: '1px solid #E2E8F0',
-                                  boxShadow: 'none',
-                                },
-                              },
-                            },
-                          }}
+                          options={{ locale: stripeLocale() }}
                         >
-                          <ReservationStripePaymentForm
+                          <StripeReservationCheckout
+                            reservationId={createdReservation.id}
+                            returnUrl={window.location.origin + "/payment?reservationId=" + createdReservation.id}
                             isSubmitting={isConfirmingPayment}
                             onBack={() => advanceToStep(3)}
                             onSubmit={handlePaymentSuccess}

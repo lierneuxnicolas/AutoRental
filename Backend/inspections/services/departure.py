@@ -12,6 +12,7 @@ from inspections.models import Inspection, InspectionPhoto
 from interventions.services.vehicle_access import activate_vehicle_access
 from notifications.services import create_notification, create_notification_once
 from payments.models import Deposit, Payment
+from payments.services.deposits import DepositAuthorizationError, assert_stripe_deposit_authorized
 from reservations.models import Reservation
 from vehicles.constants import MAX_VEHICLE_MILEAGE
 from vehicles.models import Vehicle
@@ -79,16 +80,22 @@ def _assert_reservation_is_ready(reservation: Reservation) -> None:
             "Un paiement REUSSI est requis avant la creation de l'etat des lieux de depart.",
         )
 
-    deposit = (
-        Deposit.objects.filter(reservation=reservation, status=Deposit.Status.AUTORISEE)
-        .order_by("-authorized_at", "-created_at")
-        .first()
-    )
+    deposits = Deposit.objects.filter(reservation=reservation)
+    deposit = deposits.filter(mode=Deposit.Mode.STRIPE_TEST).order_by("-id").first()
     if deposit is None:
+        deposit = deposits.filter(status=Deposit.Status.AUTORISEE).order_by("-authorized_at", "-created_at").first()
+    if deposit and deposit.status == Deposit.Status.EXPIREE:
+        _raise_departure_error("DEPOSIT_AUTHORIZATION_EXPIRED", "La préautorisation de la caution a expiré.")
+    if deposit is None or deposit.status != Deposit.Status.AUTORISEE:
         _raise_departure_error(
             "DEPOSIT_NOT_AUTHORIZED",
             "Une caution AUTORISEE est requise avant la creation de l'etat des lieux de depart.",
         )
+    if deposit.mode == Deposit.Mode.STRIPE_TEST:
+        try:
+            assert_stripe_deposit_authorized(deposit)
+        except DepositAuthorizationError as exc:
+            _raise_departure_error(exc.code, exc.message)
 
 
 def get_departure_window_bounds(*, reservation: Reservation) -> tuple:

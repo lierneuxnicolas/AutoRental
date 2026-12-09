@@ -95,14 +95,16 @@ class ReservationDepositSettlementTests(ReservationTestDataMixin, TestCase):
 		self.assertEqual(_deferral_reason(self.reservation.client.user_id), "DEPOSIT")
 		with patch(
 			"payments.services.deposits.stripe.PaymentIntent.retrieve",
-			return_value=self._stripe_intent(pi_status="canceled", amount_capturable=0),
+			return_value=SimpleNamespace(
+				status="canceled", latest_charge=SimpleNamespace(status="succeeded", amount=50000, captured=False),
+			),
 		) as retrieve, patch("payments.services.deposits.stripe.PaymentIntent.cancel") as cancel, patch(
 			"payments.services.deposits.stripe.PaymentIntent.capture",
 		) as capture:
 			response = self.api.post(url)
 			self.assertEqual(response.status_code, 200)
 			self.assertEqual(self.api.post(url).status_code, 400)
-			retrieve.assert_called_once_with(self.PI_ID)
+			retrieve.assert_called_once_with(self.PI_ID, expand=["latest_charge"])
 			cancel.assert_not_called()
 			capture.assert_not_called()
 		self.deposit.refresh_from_db()
@@ -113,7 +115,7 @@ class ReservationDepositSettlementTests(ReservationTestDataMixin, TestCase):
 		self.assertTrue(Invoice.objects.filter(pk=invoice.pk, total_amount=178).exists())
 		self.assertFalse(Refund.objects.filter(reservation=self.reservation).exists())
 
-	def test_finished_reservation_releases_unconfirmed_intent_only_after_stripe_confirms(self):
+	def test_finished_reservation_does_not_release_unconfirmed_intent(self):
 		Reservation.objects.filter(pk=self.reservation.pk).update(status=Reservation.Status.TERMINEE)
 		Deposit.objects.filter(pk=self.deposit.pk).update(status=Deposit.Status.A_VERIFIER)
 		self.api.force_authenticate(self.manager_user)
@@ -123,19 +125,17 @@ class ReservationDepositSettlementTests(ReservationTestDataMixin, TestCase):
 			return_value=self._stripe_intent(pi_status="requires_payment_method", amount_capturable=0),
 		), patch(
 			"payments.services.deposits.stripe.PaymentIntent.cancel",
-			side_effect=[self._stripe_intent(pi_status="requires_payment_method"), self._stripe_intent(pi_status="canceled")],
 		) as cancel, patch("payments.services.deposits.stripe.PaymentIntent.capture") as capture:
 			failed = self.api.post(url)
 			self.assertEqual(failed.status_code, 400)
 			self.deposit.refresh_from_db()
 			self.assertEqual(self.deposit.status, Deposit.Status.A_VERIFIER)
 			self.assertEqual(_deferral_reason(self.reservation.client.user_id), "DEPOSIT")
-			self.assertEqual(self.api.post(url).status_code, 200)
-			self.assertEqual(cancel.call_args_list[0].kwargs["idempotency_key"], cancel.call_args_list[1].kwargs["idempotency_key"])
+			self.assertEqual(failed.data["code"], "DEPOSIT_NOT_AUTHORIZED")
+			cancel.assert_not_called()
 			capture.assert_not_called()
 		self.deposit.refresh_from_db()
-		self.assertEqual(self.deposit.status, Deposit.Status.LIBEREE)
-		self.assertFalse(_deferral_reason(self.reservation.client.user_id))
+		self.assertEqual(self.deposit.status, Deposit.Status.A_VERIFIER)
 
 	def test_partial_charges_capture_only_retained_amount(self):
 		self._create_charge(ReservationAdditionalCharge.ChargeType.DEGATS, "50.00")

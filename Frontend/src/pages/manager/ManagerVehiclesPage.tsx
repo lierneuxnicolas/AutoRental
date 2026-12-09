@@ -24,8 +24,8 @@ import {
 import { getManagementReservations } from '../../services/managementReservationService'
 import { getManagementVehicles, updateVehicle, updateVehicleStatus } from '../../services/managementVehicleService'
 import type { InterventionPlanningConflictReservation, InterventionType, ManagementInterventionResponse } from '../../types/managementIntervention'
-import type { ReservationManagementDetail } from '../../types/managementReservation'
 import type { ManagementVehicleListItem, VehicleManagementStatus, VehicleManagementStatusUpdateRequest } from '../../types/managementVehicle'
+import { getVehicleOperationalState } from '../../utils/vehicleOperationalStatus'
 import { resolveMediaUrl } from '../../utils/media'
 
 interface ManagerVehiclesPageProps {
@@ -45,12 +45,7 @@ interface SelectedValidation {
   validation: PendingValidation
 }
 
-interface OperationalState {
-  label: string
-  variant: StatusVariant
-  detail: string | null
-  reservation: ReservationManagementDetail | null
-}
+type OperationalState = ReturnType<typeof getVehicleOperationalState>
 
 function mapStatusToUi(status: string): { label: string; variant: StatusVariant } {
   const normalized = status.trim().toUpperCase()
@@ -99,7 +94,7 @@ function getPendingValidation(vehicle: ManagementVehicleListItem, interventions:
   }
 }
 
-function formatOperationalDateTime(value: unknown, includeAt = false): string | null {
+function formatOperationalDateTime(value: unknown): string | null {
   if (typeof value !== 'string' || !value.trim()) {
     return null
   }
@@ -113,119 +108,7 @@ function formatOperationalDateTime(value: unknown, includeAt = false): string | 
     hour: '2-digit',
     minute: '2-digit',
   }).format(date).replace(',', '')
-  return includeAt ? formatted.replace(' ', ' à ') : formatted
-}
-
-function getOperationalState(
-  vehicle: ManagementVehicleListItem,
-  interventions: ManagementInterventionResponse[],
-  reservations: ReservationManagementDetail[],
-  pendingValidation: PendingValidation | null,
-): OperationalState {
-  const vehicleReservations = reservations
-    .filter((reservation) => reservation.vehicle.id === vehicle.id)
-    .sort((left, right) => new Date(left.start_at).getTime() - new Date(right.start_at).getTime())
-  const reassignmentReservation = vehicleReservations.find(
-    (reservation) => reservation.status === 'REAFFECTATION_REQUIRED',
-  ) ?? null
-  const normalizedStatus = vehicle.public_status.trim().toUpperCase()
-
-  // Highest priority: a GRAVE check-in anomaly makes the vehicle unusable and must stay visible above any other state.
-  if (normalizedStatus === 'A_CONTROLER' && vehicle.has_urgent_checkin_anomaly) {
-    return {
-      label: 'Urgent',
-      variant: 'danger',
-      detail: null,
-      reservation: reassignmentReservation,
-    }
-  }
-
-  const now = Date.now()
-  const currentRental = vehicleReservations.find((reservation) => (
-    reservation.status === 'EN_COURS'
-    && new Date(reservation.start_at).getTime() <= now
-    && new Date(reservation.end_at).getTime() > now
-  ))
-  if (currentRental) {
-    const endAt = formatOperationalDateTime(currentRental.end_at, true)
-    return {
-      label: 'En location',
-      variant: 'info',
-      detail: endAt ? `Jusqu’au ${endAt}` : null,
-      reservation: currentRental,
-    }
-  }
-
-  const activeIntervention = interventions.find((intervention) => (
-    intervention.vehicle.id === vehicle.id && ['EN_COURS', 'EN_PAUSE'].includes(intervention.status)
-  ))
-  if (activeIntervention) {
-    const checkIn = asRecord(activeIntervention.check_in)
-    const startedAt = formatOperationalDateTime(checkIn.created_at, true)
-    const plannedEndAt = formatOperationalDateTime(activeIntervention.planned_end_at, true)
-    const isPaused = activeIntervention.status === 'EN_PAUSE'
-    return {
-      label: isPaused ? 'En pause' : 'En intervention',
-      variant: 'warning',
-      detail: isPaused
-        ? (activeIntervention.intervention_type === 'MECANIQUE' ? 'Maintenance' : 'Nettoyage')
-        : plannedEndAt ? `jusqu’au ${plannedEndAt}` : startedAt ? `depuis le ${startedAt}` : null,
-      reservation: reassignmentReservation,
-    }
-  }
-
-  if (pendingValidation) {
-    return {
-      label: 'À valider',
-      variant: 'warning',
-      detail: pendingValidation.interventionType === 'MECANIQUE' ? 'Maintenance terminée' : 'Nettoyage terminé',
-      reservation: null,
-    }
-  }
-
-  // Below current occupation/intervention/validation states: a supervision flag from an
-  // ACCEPTABLE check-in anomaly does not block the vehicle, so it only surfaces once nothing more relevant applies.
-  if (vehicle.needs_supervision) {
-    return {
-      label: 'À surveiller',
-      variant: 'warning',
-      detail: null,
-      reservation: reassignmentReservation,
-    }
-  }
-
-  const hasCompletedMechanicalIntervention = interventions.some((intervention) => (
-    intervention.vehicle.id === vehicle.id
-    && intervention.intervention_type === 'MECANIQUE'
-    && intervention.status === 'TERMINEE'
-  ))
-  if (normalizedStatus === 'A_CONTROLER' && hasCompletedMechanicalIntervention) {
-    return {
-      label: 'Au parc',
-      variant: 'success',
-      detail: null,
-      reservation: reassignmentReservation,
-    }
-  }
-  const fallbackReservation = normalizedStatus === 'RESERVE' || normalizedStatus === 'LOUE'
-    ? [...vehicleReservations].sort((left, right) => new Date(right.start_at).getTime() - new Date(left.start_at).getTime())[0] ?? null
-    : null
-  const isUnavailable = !vehicle.is_active || ['ACCIDENTE', 'INDISPONIBLE', 'A_CONTROLER', 'MAINTENANCE', 'NETTOYAGE'].includes(normalizedStatus)
-  if (isUnavailable) {
-    return {
-      label: 'Indisponible',
-      variant: 'danger',
-      detail: normalizedStatus === 'ACCIDENTE' ? 'Accidenté' : null,
-      reservation: reassignmentReservation ?? fallbackReservation,
-    }
-  }
-
-  return {
-    label: 'Au parc',
-    variant: 'success',
-    detail: null,
-    reservation: reassignmentReservation ?? fallbackReservation,
-  }
+  return formatted
 }
 
 function getRegistrationNumber(vehicle: ManagementVehicleListItem): string | null {
@@ -250,18 +133,34 @@ interface VehicleCardProps {
   validationPanel?: ReactNode
 }
 
-function OperationalStateDisplay({ state, compact = false }: { state: OperationalState; compact?: boolean }) {
+function OperationalStateDisplay({ state, vehicle, pendingValidation }: {
+  state: OperationalState
+  vehicle: ManagementVehicleListItem
+  pendingValidation: PendingValidation | null
+}) {
   const { t } = useTranslation()
+  const end = formatOperationalDateTime(state.rental?.end_at)
+  const plannedEnd = formatOperationalDateTime(state.activeJob?.planned_end_at)
+  const started = formatOperationalDateTime(asRecord(state.activeJob?.check_in).created_at)
+  const plannedStart = formatOperationalDateTime(state.reservation?.start_at)
+
   return (
     <div className="space-y-1">
-      <StatusBadge variant={state.variant} label={professionalDisplay(t, state.label)} />
-      {state.detail ? <p className={`text-xs leading-5 text-slate-500${compact ? ' whitespace-nowrap' : ''}`}>{state.detail}</p> : null}
+      <StatusBadge variant={state.variant} label={t(state.labelKey)} />
+      {state.reasonKey ? <p className="text-xs leading-5 text-slate-500">{t(state.reasonKey)}</p> : null}
+      {state.urgent ? <p className="text-xs font-semibold text-red-700">{t('vehicleStatus.urgent')}</p> : null}
+      {vehicle.needs_supervision ? <p className="text-xs text-amber-700">{t('vehicleStatus.supervision')}</p> : null}
+      {pendingValidation ? <p className="text-xs text-amber-700">{t('vehicleStatus.validation')}</p> : null}
+      {state.activeJob?.status === 'EN_PAUSE' ? <p className="text-xs text-amber-700">{t('vehicleStatus.paused')}</p> : null}
+      {state.activeJob && (plannedEnd || started) ? (
+        <p className="text-xs text-slate-500">{plannedEnd ? t('vehicleStatus.until', { date: plannedEnd }) : t('vehicleStatus.since', { date: started })}</p>
+      ) : null}
+      {state.rental && end ? <p className="text-xs text-slate-500">{t('vehicleStatus.expectedReturn', { date: end })}</p> : null}
+      {state.labelKey === 'vehicleStatus.parked' && state.reservation?.status === 'CONFIRMEE' && plannedStart ? (
+        <p className="text-xs text-slate-500">{t('vehicleStatus.reservedFrom', { date: plannedStart })}</p>
+      ) : null}
     </div>
   )
-}
-
-function canPlanIntervention(vehicle: ManagementVehicleListItem, state: OperationalState): boolean {
-  return vehicle.is_active && !['En location', 'En intervention', 'À valider'].includes(state.label)
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -488,9 +387,29 @@ function InterventionReport({ intervention }: { intervention: ManagementInterven
   )
 }
 
-function VehicleMobileCard({ vehicle, operationalState, onPlanIntervention, onToggleActive, basePath, statusForm, validationPanel }: VehicleCardProps) {
+function VehicleServiceButton({ vehicle, canWithdraw, onToggleActive }: {
+  vehicle: ManagementVehicleListItem
+  canWithdraw: boolean
+  onToggleActive: VehicleCardProps['onToggleActive']
+}) {
   const { t } = useTranslation()
-  const planningEnabled = canPlanIntervention(vehicle, operationalState)
+  const disabled = vehicle.is_active && !canWithdraw
+
+  return (
+    <Button
+      variant={disabled ? 'secondary' : vehicle.is_active ? 'danger' : 'success'}
+      size="sm"
+      disabled={disabled}
+      onClick={() => onToggleActive(vehicle)}
+    >
+      {vehicle.is_active ? t('professional.retirer_du_service') : t('professional.reactiver')}
+    </Button>
+  )
+}
+
+function VehicleMobileCard({ vehicle, operationalState, pendingValidation, onPlanIntervention, onToggleActive, basePath, statusForm, validationPanel }: VehicleCardProps) {
+  const { t } = useTranslation()
+  const planningEnabled = operationalState.canPlanIntervention
   const registrationNumber = getRegistrationNumber(vehicle)
   const mainPhotoUrl = resolveMediaUrl(vehicle.main_photo?.file)
 
@@ -516,7 +435,7 @@ function VehicleMobileCard({ vehicle, operationalState, onPlanIntervention, onTo
             </p>
             <p className="text-sm text-slate-500">{vehicle.category}</p>
             <div className="mt-2">
-              <OperationalStateDisplay state={operationalState} />
+              <OperationalStateDisplay state={operationalState} vehicle={vehicle} pendingValidation={pendingValidation} />
             </div>
           </div>
         </div>
@@ -533,7 +452,7 @@ function VehicleMobileCard({ vehicle, operationalState, onPlanIntervention, onTo
             <Button variant="secondary" size="sm">{t("professional.modifier")}</Button>
           </Link>
           <Button variant="secondary" size="sm" disabled={!planningEnabled} onClick={() => onPlanIntervention(vehicle)}>{t("professional.planifier_une_intervention")}</Button>
-          <Button variant={vehicle.is_active ? 'danger' : 'success'} className={vehicle.is_active ? 'min-w-[10.5rem] whitespace-nowrap border border-[#EF4444] bg-[#FCA5A5] text-[#111111] hover:bg-[#F87171]' : 'min-w-[10.5rem] whitespace-nowrap border border-[#22C55E] bg-[#86EFAC] text-[#111111] hover:bg-[#4ADE80]'} size="sm" onClick={() => onToggleActive(vehicle)}>{vehicle.is_active ? t("professional.retirer_du_service") : t("professional.reactiver")}</Button>
+          <VehicleServiceButton vehicle={vehicle} canWithdraw={operationalState.canWithdraw} onToggleActive={onToggleActive} />
         </div>
         {statusForm ? <div className="pt-2">{statusForm}</div> : null}
         {validationPanel ? <div className="pt-2">{validationPanel}</div> : null}
@@ -542,9 +461,9 @@ function VehicleMobileCard({ vehicle, operationalState, onPlanIntervention, onTo
   )
 }
 
-function VehicleDesktopRow({ vehicle, operationalState, onPlanIntervention, onToggleActive, basePath, statusForm, validationPanel }: VehicleCardProps) {
+function VehicleDesktopRow({ vehicle, operationalState, pendingValidation, onPlanIntervention, onToggleActive, basePath, statusForm, validationPanel }: VehicleCardProps) {
   const { t } = useTranslation()
-  const planningEnabled = canPlanIntervention(vehicle, operationalState)
+  const planningEnabled = operationalState.canPlanIntervention
   const registrationNumber = getRegistrationNumber(vehicle)
   const mainPhotoUrl = resolveMediaUrl(vehicle.main_photo?.file)
 
@@ -570,18 +489,18 @@ function VehicleDesktopRow({ vehicle, operationalState, onPlanIntervention, onTo
       </td>
       <td className="max-w-36 break-words px-4 py-3 text-sm text-[#1F2937]">{registrationNumber ?? '—'}</td>
       <td className="px-4 py-3">
-        <OperationalStateDisplay state={operationalState} compact />
+        <OperationalStateDisplay state={operationalState} vehicle={vehicle} pendingValidation={pendingValidation} />
       </td>
       <td className="max-w-48 break-words px-4 py-3 text-sm text-[#1F2937]">
         {getParkingLabel(vehicle)}
       </td>
       <td className="px-4 py-3">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-nowrap items-center gap-2">
           <Link className="shrink-0" to={`${basePath}/vehicles/${vehicle.id}/edit`}>
             <Button variant="secondary" size="sm">{t("professional.modifier")}</Button>
           </Link>
           <Button variant="secondary" className="h-auto min-h-9 max-w-52 whitespace-normal py-2 text-center leading-4" size="sm" disabled={!planningEnabled} onClick={() => onPlanIntervention(vehicle)}>{t("professional.planifier_une_intervention")}</Button>
-          <Button variant={vehicle.is_active ? 'danger' : 'success'} className={vehicle.is_active ? 'h-auto min-h-9 min-w-[8.5rem] max-w-36 whitespace-normal border border-[#EF4444] bg-[#FCA5A5] py-2 text-center leading-4 text-[#111111] hover:bg-[#F87171]' : 'h-auto min-h-9 min-w-[8.5rem] max-w-36 whitespace-normal border border-[#22C55E] bg-[#86EFAC] py-2 text-center leading-4 text-[#111111] hover:bg-[#4ADE80]'} size="sm" onClick={() => onToggleActive(vehicle)}>{vehicle.is_active ? t("professional.retirer_du_service") : t("professional.reactiver")}</Button>
+          <VehicleServiceButton vehicle={vehicle} canWithdraw={operationalState.canWithdraw} onToggleActive={onToggleActive} />
         </div>
       </td>
     </tr>
@@ -651,6 +570,7 @@ export default function ManagerVehiclesPage({ basePath = '/manager' }: ManagerVe
   const [validationReason, setValidationReason] = useState('')
   const [validationAssigneeId, setValidationAssigneeId] = useState('')
   const [validationError, setValidationError] = useState<string | null>(null)
+  const [serviceToggleError, setServiceToggleError] = useState<string | null>(null)
   const [statusApiError, setStatusApiError] = useState<string | null>(null)
   const [statusConflict, setStatusConflict] = useState<InterventionPlanningConflictReservation | null>(null)
   const [statusSuccessMessage, setStatusSuccessMessage] = useState<string | null>(null)
@@ -697,6 +617,11 @@ export default function ManagerVehiclesPage({ basePath = '/manager' }: ManagerVe
     }
     return Array.from(byId.values())
   }, [reservationsQuery.data?.results, activeRentalsQuery.data?.results])
+  const vehicleRows = vehicles.map((vehicle) => {
+    const pendingValidation = getPendingValidation(vehicle, interventions)
+    const operationalState = getVehicleOperationalState(vehicle, interventions, reservations, Boolean(pendingValidation))
+    return { vehicle, pendingValidation, operationalState }
+  })
 
   const statusMutation = useMutation({
     mutationFn: ({ vehicleId, payload }: { vehicleId: number; payload: VehicleManagementStatusUpdateRequest }) =>
@@ -739,12 +664,16 @@ export default function ManagerVehiclesPage({ basePath = '/manager' }: ManagerVe
   }
 
   const handleToggleActive = async (vehicle: ManagementVehicleListItem) => {
-    setStatusApiError(null)
+    setServiceToggleError(null)
     try {
       await updateVehicle(vehicle.id, { is_active: !vehicle.is_active })
-      await queryClient.invalidateQueries({ queryKey: ['manager-vehicles'] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['manager-vehicles'] }),
+        queryClient.invalidateQueries({ queryKey: ['manager-reservations'] }),
+      ])
     } catch (error) {
-      setStatusApiError(getStatusSubmitError(error))
+      const blocked = axios.isAxiosError(error) && error.response?.data?.code === 'VEHICLE_RENTAL_IN_PROGRESS'
+      setServiceToggleError(blocked ? t('vehicleStatus.withdrawDuringRentalError') : professionalDisplay(t, getStatusSubmitError(error)))
     }
   }
 
@@ -1048,6 +977,8 @@ export default function ManagerVehiclesPage({ basePath = '/manager' }: ManagerVe
         <Alert variant="success" title={t("professional.statut_mis_a_jour")} message={professionalDisplay(t, statusSuccessMessage)} />
       ) : null}
 
+      {serviceToggleError ? <Alert variant="danger" message={serviceToggleError} /> : null}
+
       {vehiclesQuery.isLoading ? (
         <div className="flex min-h-[35vh] items-center justify-center">
           <LoadingSpinner size="lg" aria-label={t("professional.chargement_des_vehicules")} />
@@ -1084,9 +1015,7 @@ export default function ManagerVehiclesPage({ basePath = '/manager' }: ManagerVe
       {!vehiclesQuery.isLoading && !vehiclesQuery.isError && vehicles.length > 0 ? (
         <>
           <div className="flex flex-col gap-4 xl:hidden">
-            {vehicles.map((vehicle) => {
-              const pendingValidation = getPendingValidation(vehicle, interventions)
-              const operationalState = getOperationalState(vehicle, interventions, reservations, pendingValidation)
+            {vehicleRows.map(({ vehicle, pendingValidation, operationalState }) => {
               return (
                 <VehicleMobileCard
                   key={vehicle.id}
@@ -1117,9 +1046,7 @@ export default function ManagerVehiclesPage({ basePath = '/manager' }: ManagerVe
                 </tr>
               </thead>
               <tbody>
-                {vehicles.map((vehicle) => {
-                  const pendingValidation = getPendingValidation(vehicle, interventions)
-                  const operationalState = getOperationalState(vehicle, interventions, reservations, pendingValidation)
+                {vehicleRows.map(({ vehicle, pendingValidation, operationalState }) => {
                   return (
                     <VehicleDesktopRow
                       key={vehicle.id}

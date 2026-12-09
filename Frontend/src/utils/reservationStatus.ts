@@ -4,24 +4,26 @@ import type { StatusVariant } from '../components/ui/StatusBadge'
 export function getReservationStatusUi(
   status: string | undefined,
   cancellationSource?: string | null,
-): { label: string; variant: StatusVariant } {
+): { labelKey: string; variant: StatusVariant } {
   switch (status) {
     case 'CONFIRMEE':
-      return { label: 'Confirmée', variant: 'success' }
+      return { labelKey: 'client.confirmee', variant: 'success' }
     case 'REAFFECTATION_REQUIRED':
-      return { label: 'À réaffecter', variant: 'warning' }
+      return { labelKey: 'client.a_reaffecter', variant: 'warning' }
     case 'EN_COURS':
-      return { label: 'En cours', variant: 'info' }
+      return { labelKey: 'client.en_cours', variant: 'info' }
     case 'A_CONTROLER':
-      return { label: 'À contrôler', variant: 'warning' }
+      return { labelKey: 'client.a_controler', variant: 'warning' }
     case 'TERMINEE':
-      return { label: 'Terminée', variant: 'success' }
+      return { labelKey: 'client.terminee', variant: 'success' }
     case 'NON_UTILISEE':
-      return { label: 'Non utilisée', variant: 'neutral' }
+      return { labelKey: 'client.non_utilisee', variant: 'neutral' }
     case 'ANNULEE':
-      if (cancellationSource === 'GESTIONNAIRE') return { label: 'Annulée par le gestionnaire', variant: 'danger' }
-      return { label: 'Annulée par le client', variant: 'danger' }
+      if (cancellationSource === 'CLIENT') return { labelKey: 'client.annulee_par_le_client', variant: 'danger' }
+      if (cancellationSource === 'GESTIONNAIRE') return { labelKey: 'client.annulee_par_le_gestionnaire', variant: 'danger' }
+      if (cancellationSource === 'SYSTEME') return { labelKey: 'client.annulee_automatiquement', variant: 'danger' }
+      return { labelKey: 'client.annulee', variant: 'danger' }
     default:
-      return { label: 'Non confirmée', variant: 'neutral' }
+      return { labelKey: 'client.non_confirmee', variant: 'neutral' }
   }
 }

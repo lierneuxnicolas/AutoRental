@@ -20,6 +20,7 @@ import {
 } from '../../services/inspectionService'
 import { getReservationById } from '../../services/reservationService'
 import { getVehicleById } from '../../services/vehicleService'
+import { isDepositRenewalRequired } from '../../utils/stripeReservationCheckout'
 import type {
   CompleteInspectionRequest,
   Inspection,
@@ -331,6 +332,7 @@ export function ReservationInspectionWorkflowPage({ mode = 'departure', stepView
 
   const [globalSuccess, setGlobalSuccess] = useState<string | null>(null)
   const [globalError, setGlobalError] = useState<string | null>(null)
+  const [depositNeedsRenewal, setDepositNeedsRenewal] = useState(false)
   const [isExteriorStepCompleted, setIsExteriorStepCompleted] = useState(false)
   const [isInteriorStepCompleted, setIsInteriorStepCompleted] = useState(false)
   const [isRequiredFieldsStepCompleted, setIsRequiredFieldsStepCompleted] = useState(false)
@@ -383,6 +385,8 @@ export function ReservationInspectionWorkflowPage({ mode = 'departure', stepView
     },
     onError: (error) => {
       const errorCode = toErrorCode(error)
+      const renew = isDepositRenewalRequired(errorCode)
+      setDepositNeedsRenewal(renew)
       if (errorCode === 'INSPECTION_ALREADY_EXISTS') {
         // Duplicate initialization attempt (e.g. dev-mode double effect run): the inspection
         // already exists, so reload it silently instead of surfacing a false error.
@@ -392,7 +396,7 @@ export function ReservationInspectionWorkflowPage({ mode = 'departure', stepView
         return
       }
       setGlobalSuccess(null)
-      setGlobalError(toDepartureInitializationErrorMessage(error))
+      setGlobalError(renew ? t('stripeCheckout.pickupBlocked') : toDepartureInitializationErrorMessage(error))
     },
   })
 
@@ -885,6 +889,11 @@ export function ReservationInspectionWorkflowPage({ mode = 'departure', stepView
 
       {globalSuccess ? <Alert className="mb-4" variant="success" title={t('client.succes')} message={clientDisplay(t, globalSuccess)} /> : null}
       {showGlobalError ? <Alert className="mb-4" variant="danger" title={t('client.action_impossible')} message={clientDisplay(t, globalError ?? '')} /> : null}
+      {showGlobalError && depositNeedsRenewal ? (
+        <Link to={`/payment?reservationId=${reservationId}&renewDeposit=1`}>
+          <Button>{t('stripeCheckout.renewDeposit')}</Button>
+        </Link>
+      ) : null}
 
       {!inspection ? (
         isReturnMode ? (

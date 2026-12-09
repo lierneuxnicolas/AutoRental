@@ -120,12 +120,17 @@ class AvailabilityConflictAfterPaymentTests(ReservationTestDataMixin, TestCase):
         self.assertEqual(refund.amount, Decimal("80.00"))
         self.assertEqual(mocked_refund.call_count, 1)
 
-    def test_repeated_success_webhook_confirms_once(self):
+    @patch("payments.services.webhooks.assert_stripe_deposit_authorized")
+    def test_repeated_success_webhook_confirms_once(self, _verify):
         start = timezone.now() + timedelta(days=8)
         reservation = self._create_reservation(
             status=Reservation.Status.EN_ATTENTE_PAIEMENT, start_at=start, end_at=start + timedelta(days=1)
         )
         payment = self._pending_payment(reservation, "pi_repeat_001")
+        Deposit.objects.create(
+            reservation=reservation, mode=Deposit.Mode.STRIPE_TEST, amount=reservation.deposit_amount,
+            status=Deposit.Status.AUTORISEE, authorized_at=timezone.now(),
+        )
 
         with patch(
             "invoicing.services.create_invoice_for_reservation",

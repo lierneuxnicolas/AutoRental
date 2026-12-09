@@ -249,7 +249,7 @@ class SameDayRentalValidationTests(ReservationTestDataMixin, TestCase):
             "payments.services.payment_intents.stripe.PaymentIntent.create", return_value=stripe_intent
         ) as create_intent, patch(
             "payments.services.payment_intents.stripe.PaymentIntent.retrieve", return_value=stripe_intent
-        ):
+        ), patch("payments.services.payment_intents.assert_stripe_deposit_authorized"):
             simulation = api.post("/api/v1/simulations/", payload, format="json")
             self.assertEqual(simulation.status_code, 200, simulation.data)
             creation = api.post("/api/v1/reservations/", payload, format="json")
@@ -257,7 +257,8 @@ class SameDayRentalValidationTests(ReservationTestDataMixin, TestCase):
             reservation = Reservation.objects.get(pk=creation.data["id"])
             Deposit.objects.create(
                 reservation=reservation,
-                mode=Deposit.Mode.SIMULATED,
+                mode=Deposit.Mode.STRIPE_TEST,
+                stripe_payment_intent_id="pi_deposit_same_day",
                 amount=reservation.deposit_amount,
                 currency="EUR",
                 status=Deposit.Status.AUTORISEE,

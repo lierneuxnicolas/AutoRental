@@ -200,7 +200,7 @@ export default function ManagerReservationsPage({ basePath = '/manager' }: Manag
                         <p className="mt-1 text-sm font-medium text-[#1F2937]">{reservation.vehicle.brand} {reservation.vehicle.model_name}</p>
                         <p className="text-xs text-slate-500">{reservation.vehicle.registration_plate || '—'}</p>
                         <div className="mt-2 flex flex-wrap gap-2">
-                          <StatusBadge variant={status.variant} label={professionalDisplay(t, status.label)} />
+                          <StatusBadge variant={status.variant} label={t(status.labelKey)} />
                           {reservation.needs_review ? <StatusBadge variant="warning" label={t("professional.a_verifier")} /> : null}
                         </div>
                       </div>
@@ -298,7 +298,7 @@ export default function ManagerReservationsPage({ basePath = '/manager' }: Manag
                       <td className="whitespace-nowrap px-2 py-3 text-sm font-semibold text-[#1F2937]">{formatAmount(reservation.rental_amount)}</td>
                       <td className="px-2 py-3">
                         <div className="flex max-w-32 flex-wrap gap-1.5">
-                          <StatusBadge variant={status.variant} label={professionalDisplay(t, status.label)} />
+                          <StatusBadge variant={status.variant} label={t(status.labelKey)} />
                           {reservation.needs_review ? <StatusBadge variant="warning" label={t("professional.a_verifier")} /> : null}
                         </div>
                       </td>

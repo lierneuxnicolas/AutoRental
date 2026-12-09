@@ -23,3 +23,7 @@ export async function createReservationPaymentIntent(
   )
   return data
 }
+
+export async function cancelUnpaidReservationDeposit(reservationId: number): Promise<void> {
+  await api.delete(`/reservations/${reservationId}/deposit/`)
+}

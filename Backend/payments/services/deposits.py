@@ -24,7 +24,7 @@ from reservations.models import Reservation, ReservationAdditionalCharge
 from reservations.services.pricing import PricingError, calculate_price_simulation
 from vehicles.services import is_vehicle_available
 
-from payments.models import Deposit
+from payments.models import Deposit, Payment
 
 logger = logging.getLogger(__name__)
 
@@ -87,11 +87,15 @@ def _normalize_mode(mode: str) -> str:
     return mode
 
 
-def _validate_reservation_status(reservation: Reservation) -> None:
+def _validate_reservation_status(reservation: Reservation, mode: str) -> None:
+    if reservation.status == Reservation.Status.CONFIRMEE and mode == Deposit.Mode.STRIPE_TEST:
+        if reservation.deposits.filter(mode=Deposit.Mode.STRIPE_TEST).exists():
+            return
     allowed_statuses = {
         Reservation.Status.BROUILLON,
         Reservation.Status.EN_ATTENTE_CAUTION,
         Reservation.Status.EN_ATTENTE_PAIEMENT,
+        Reservation.Status.PAIEMENT_ECHOUE,
     }
     if reservation.status not in allowed_statuses:
         _raise_deposit_error(
@@ -184,6 +188,7 @@ def _get_or_create_deposit(*, reservation: Reservation, mode: str, amount: Decim
         Deposit.objects.select_for_update()
         .filter(
             reservation=reservation,
+            mode=mode,
             status__in=[
                 Deposit.Status.CREE,
                 Deposit.Status.EN_ATTENTE,
@@ -202,17 +207,71 @@ def _get_or_create_deposit(*, reservation: Reservation, mode: str, amount: Decim
             currency="EUR",
             status=Deposit.Status.CREE,
         )
-    else:
-        deposit.mode = mode
-        deposit.amount = amount
-        deposit.currency = "EUR"
-        deposit.save(update_fields=["mode", "amount", "currency", "updated_at"])
+    elif deposit.amount != amount or deposit.currency != "EUR":
+        _raise_deposit_error("DEPOSIT_AMOUNT_CHANGED", "Le montant de la caution a changé.")
 
     return deposit
 
 
 def _to_minor_units(amount: Decimal) -> int:
     return int((amount * Decimal(100)).quantize(Decimal(1)))
+
+
+def retrieve_stripe_test_deposit(deposit: Deposit):
+    key = getattr(settings, "STRIPE_SECRET_KEY", "")
+    if not key.startswith("sk_test_"):
+        _raise_deposit_error("STRIPE_NOT_CONFIGURED", "Une clé Stripe Test est requise.")
+    if not deposit.stripe_payment_intent_id:
+        _raise_deposit_error("DEPOSIT_NOT_AUTHORIZED", "La caution Stripe n'est pas préautorisée.")
+    try:
+        return stripe.PaymentIntent.retrieve(
+            deposit.stripe_payment_intent_id, api_key=key, expand=["latest_charge"],
+        )
+    except stripe.error.StripeError as exc:
+        raise DepositAuthorizationError("STRIPE_UNAVAILABLE", "Impossible de vérifier la caution auprès de Stripe.") from exc
+
+
+def stripe_deposit_capture_deadline(deposit: Deposit, intent) -> datetime | None:
+    if (
+        intent.status != "requires_capture"
+        or getattr(intent, "livemode", None) is not False
+        or getattr(intent, "capture_method", None) != "manual"
+        or getattr(intent, "currency", None) != deposit.currency.lower()
+        or getattr(intent, "amount_capturable", None) != _to_minor_units(deposit.amount)
+    ):
+        _raise_deposit_error("DEPOSIT_NOT_AUTHORIZED", "Stripe n'a pas confirmé la préautorisation intégrale de la caution.")
+    card = getattr(getattr(getattr(intent, "latest_charge", None), "payment_method_details", None), "card", None)
+    capture_before = getattr(card, "capture_before", None)
+    deadline = datetime.fromtimestamp(capture_before, tz=dt_timezone.utc) if capture_before else deposit.authorization_expires_at
+    if deadline and deadline <= timezone.now():
+        _raise_deposit_error("DEPOSIT_AUTHORIZATION_EXPIRED", "La préautorisation de la caution a expiré.")
+    return deadline
+
+
+def assert_stripe_deposit_authorized(deposit: Deposit) -> None:
+    if deposit.authorization_expires_at and deposit.authorization_expires_at <= timezone.now():
+        _raise_deposit_error("DEPOSIT_AUTHORIZATION_EXPIRED", "La préautorisation de la caution a expiré.")
+    intent = retrieve_stripe_test_deposit(deposit)
+    if intent.status == "canceled":
+        _raise_deposit_error("DEPOSIT_AUTHORIZATION_EXPIRED", "La préautorisation de la caution n'est plus active.")
+    stripe_deposit_capture_deadline(deposit, intent)
+
+
+def record_stripe_deposit_authorization(*, reservation: Reservation, deposit: Deposit, intent) -> None:
+    deadline = stripe_deposit_capture_deadline(deposit, intent)
+    newly_authorized = deposit.status != Deposit.Status.AUTORISEE or not deposit.authorized_at
+    if newly_authorized:
+        deposit.status = Deposit.Status.AUTORISEE
+        deposit.authorized_at = timezone.now()
+        deposit.failed_at = None
+    deposit.authorization_expires_at = deadline
+    deposit.save(update_fields=["status", "authorized_at", "failed_at", "authorization_expires_at", "updated_at"])
+    if newly_authorized:
+        _log_deposit_settlement(
+            action="DEPOSIT_AUTHORIZED", level=SystemLog.Level.INFO,
+            deposit=deposit, reservation=reservation, user=reservation.client.user,
+        )
+    _notify_deposit_authorized_once(reservation=reservation, deposit=deposit, owner=reservation.client.user)
 
 
 def _build_idempotency_key(*, deposit: Deposit) -> str:
@@ -228,7 +287,7 @@ def _release_stripe_deposit_hold(*, deposit: Deposit) -> None:
         _raise_deposit_release_error("DEPOSIT_REFERENCE_MISSING", "La référence Stripe de la caution est absente.")
 
     stripe_api_key = getattr(settings, "STRIPE_SECRET_KEY", "")
-    if not stripe_api_key:
+    if not stripe_api_key.startswith("sk_test_"):
         _raise_deposit_release_error(
             "STRIPE_NOT_CONFIGURED",
             "STRIPE_SECRET_KEY est requis pour liberer une caution STRIPE_TEST.",
@@ -237,7 +296,7 @@ def _release_stripe_deposit_hold(*, deposit: Deposit) -> None:
     stripe.api_key = stripe_api_key
 
     try:
-        payment_intent = stripe.PaymentIntent.retrieve(deposit.stripe_payment_intent_id)
+        payment_intent = stripe.PaymentIntent.retrieve(deposit.stripe_payment_intent_id, expand=["latest_charge"])
     except stripe.error.APIConnectionError:
         _raise_deposit_release_error("STRIPE_UNAVAILABLE", "Stripe est temporairement indisponible.")
     except stripe.error.StripeError as exc:
@@ -248,10 +307,18 @@ def _release_stripe_deposit_hold(*, deposit: Deposit) -> None:
         )
 
     stripe_status = getattr(payment_intent, "status", "")
-    if stripe_status == "canceled":
+    charge = getattr(payment_intent, "latest_charge", None)
+    if (
+        stripe_status == "canceled"
+        and getattr(charge, "status", None) == "succeeded"
+        and getattr(charge, "amount", None) == _to_minor_units(deposit.amount)
+        and getattr(charge, "captured", None) is False
+    ):
         return
     if stripe_status == "succeeded":
         _raise_deposit_release_error("DEPOSIT_ALREADY_CAPTURED", "La caution Stripe a été capturée ; elle ne peut pas être déclarée libérée.")
+    if stripe_status != "requires_capture":
+        _raise_deposit_release_error("DEPOSIT_NOT_AUTHORIZED", "Stripe ne confirme aucune préautorisation à libérer.")
 
     try:
         canceled_intent = stripe.PaymentIntent.cancel(
@@ -299,6 +366,49 @@ def release_authorized_deposit(*, reservation: Reservation) -> Deposit | None:
     deposit.authorization_expires_at = None
     deposit.save(update_fields=["status", "released_at", "authorization_expires_at", "updated_at"])
     return deposit
+
+
+@transaction.atomic
+def cancel_unpaid_stripe_deposit(*, reservation: Reservation) -> None:
+    """Cancel the hold only while every rental intent is unpaid and idle."""
+    reservation = Reservation.objects.select_for_update().get(pk=reservation.pk)
+    if reservation.status not in {
+        Reservation.Status.BROUILLON, Reservation.Status.EN_ATTENTE_CAUTION,
+        Reservation.Status.EN_ATTENTE_PAIEMENT, Reservation.Status.PAIEMENT_ECHOUE,
+    }:
+        return
+    deposit = Deposit.objects.select_for_update().filter(
+        reservation=reservation, mode=Deposit.Mode.STRIPE_TEST,
+        status__in=[Deposit.Status.EN_ATTENTE, Deposit.Status.AUTORISEE],
+        stripe_payment_intent_id__isnull=False,
+    ).order_by("-id").first()
+    if not deposit:
+        return
+    key = getattr(settings, "STRIPE_SECRET_KEY", "")
+    if not key.startswith("sk_test_"):
+        _raise_deposit_error("STRIPE_NOT_CONFIGURED", "Une clé Stripe Test est requise.")
+    try:
+        intent_ids = Payment.objects.filter(
+            reservation=reservation, provider=Payment.Provider.STRIPE,
+            stripe_payment_intent_id__isnull=False,
+        ).values_list("stripe_payment_intent_id", flat=True)
+        for intent_id in intent_ids:
+            rental = stripe.PaymentIntent.retrieve(intent_id, api_key=key)
+            if rental.status not in {"requires_payment_method", "canceled"}:
+                return
+        intent = retrieve_stripe_test_deposit(deposit)
+        if intent.status != "canceled":
+            intent = stripe.PaymentIntent.cancel(
+                deposit.stripe_payment_intent_id, api_key=key,
+                idempotency_key=f"deposit_cancel_unpaid:{deposit.pk}",
+            )
+        if intent.status != "canceled":
+            _raise_deposit_error("DEPOSIT_RELEASE_UNCONFIRMED", "Stripe n'a pas confirmé l'annulation de la caution.")
+    except stripe.error.StripeError as exc:
+        raise DepositAuthorizationError("STRIPE_UNAVAILABLE", "Impossible d'annuler la caution auprès de Stripe.") from exc
+    deposit.status = Deposit.Status.ANNULEE
+    deposit.authorization_expires_at = None
+    deposit.save(update_fields=["status", "authorization_expires_at", "updated_at"])
 
 
 def mark_authorized_deposit_for_verification(*, reservation: Reservation) -> Deposit | None:
@@ -444,7 +554,7 @@ def _capture_stripe_deposit(*, deposit: Deposit, amount_to_capture: Decimal, req
         )
 
     stripe_api_key = getattr(settings, "STRIPE_SECRET_KEY", "")
-    if not stripe_api_key:
+    if not stripe_api_key.startswith("sk_test_"):
         _raise_deposit_settlement_error(
             "STRIPE_NOT_CONFIGURED",
             "STRIPE_SECRET_KEY est requis pour regulariser une caution STRIPE_TEST.",
@@ -730,81 +840,48 @@ def _authorize_simulated(*, reservation: Reservation, deposit: Deposit, owner) -
 
 
 def _authorize_stripe_test(*, reservation: Reservation, deposit: Deposit) -> str | None:
-    stripe_api_key = getattr(settings, "STRIPE_SECRET_KEY", "")
-    if not stripe_api_key:
-        _raise_deposit_error(
-            "STRIPE_NOT_CONFIGURED",
-            "STRIPE_SECRET_KEY est requis pour le mode STRIPE_TEST.",
-        )
+    key = getattr(settings, "STRIPE_SECRET_KEY", "")
+    if not key.startswith("sk_test_"):
+        _raise_deposit_error("STRIPE_NOT_CONFIGURED", "Une cle Stripe Test est requise.")
 
-    stripe.api_key = stripe_api_key
+    if deposit.stripe_payment_intent_id:
+        intent = retrieve_stripe_test_deposit(deposit)
+    else:
+        try:
+            intent = stripe.PaymentIntent.create(
+                amount=_to_minor_units(deposit.amount),
+                currency="eur",
+                capture_method="manual",
+                payment_method_types=["card"],
+                metadata={
+                    "reservation_id": str(reservation.id),
+                    "reservation_reference": reservation.reference,
+                    "deposit_id": str(deposit.id),
+                    "purpose": "deposit",
+                },
+                api_key=key,
+                idempotency_key=_build_idempotency_key(deposit=deposit),
+            )
+        except stripe.error.StripeError as exc:
+            raise DepositAuthorizationError("STRIPE_ERROR", "Impossible de preparer la caution Stripe.") from exc
+        deposit.stripe_payment_intent_id = intent.id
+        deposit.status = Deposit.Status.EN_ATTENTE
+        deposit.authorized_at = None
+        deposit.save(update_fields=["stripe_payment_intent_id", "status", "authorized_at", "updated_at"])
+        return intent.client_secret
 
-    metadata = {
-        "reservation_id": str(reservation.id),
-        "reservation_reference": reservation.reference,
-        "deposit_id": str(deposit.id),
-        "purpose": "deposit",
-    }
+    if intent.status == "requires_capture":
+        record_stripe_deposit_authorization(reservation=reservation, deposit=deposit, intent=intent)
+    elif intent.status == "canceled":
+        deposit.status = Deposit.Status.EXPIREE
+        deposit.save(update_fields=["status", "updated_at"])
+    else:
+        deposit.status = Deposit.Status.EN_ATTENTE
+        deposit.authorized_at = None
+        deposit.authorization_expires_at = None
+        deposit.save(update_fields=["status", "authorized_at", "authorization_expires_at", "updated_at"])
 
-    try:
-        payment_intent = stripe.PaymentIntent.create(
-            amount=_to_minor_units(deposit.amount),
-            currency="eur",
-            # Stripe bloque les fonds sans les prélever à cette étape.
-            capture_method="manual",
-            metadata=metadata,
-            idempotency_key=_build_idempotency_key(deposit=deposit),
-        )
-    except stripe.error.APIConnectionError:
-        _raise_deposit_error(
-            "STRIPE_UNAVAILABLE",
-            "Stripe est temporairement indisponible.",
-        )
-    except stripe.error.CardError as exc:
-        _raise_deposit_error(
-            "STRIPE_CARD_DECLINED",
-            "La preautorisation de caution a ete refusee par Stripe.",
-            details={"stripe_error": str(exc)},
-        )
-    except stripe.error.StripeError as exc:
-        _raise_deposit_error(
-            "STRIPE_ERROR",
-            "Erreur Stripe lors de la preautorisation de la caution.",
-            details={"stripe_error": str(exc)},
-        )
-
-    deposit.status = Deposit.Status.AUTORISEE
-    deposit.authorized_at = timezone.now()
-    deposit.failed_at = None
-    deposit.stripe_payment_intent_id = payment_intent.id
-    deposit.authorization_expires_at = None
-
-    charges_data = getattr(payment_intent, "charges", None)
-    if charges_data and getattr(charges_data, "data", None):
-        first_charge = charges_data.data[0]
-        payment_method_details = getattr(first_charge, "payment_method_details", None)
-        card_details = getattr(payment_method_details, "card", None) if payment_method_details else None
-        if card_details is not None:
-            capture_before = getattr(card_details, "capture_before", None)
-            if capture_before:
-                deposit.authorization_expires_at = datetime.fromtimestamp(capture_before, tz=dt_timezone.utc)
-
-    deposit.save(
-        update_fields=[
-            "status",
-            "authorized_at",
-            "failed_at",
-            "stripe_payment_intent_id",
-            "authorization_expires_at",
-            "updated_at",
-        ]
-    )
-
-    if reservation.status == Reservation.Status.BROUILLON:
-        reservation.status = Reservation.Status.EN_ATTENTE_PAIEMENT
-        reservation.save(update_fields=["status", "updated_at"])
-
-    return getattr(payment_intent, "client_secret", None)
+    return intent.client_secret if deposit.status != Deposit.Status.EXPIREE else None
 
 
 def authorize_deposit(
@@ -844,9 +921,10 @@ def authorize_deposit(
             .get(pk=reservation.pk)
         )
 
-        _validate_reservation_status(reservation_locked)
+        _validate_reservation_status(reservation_locked, normalized_mode)
         client_profile = _validate_request_context(reservation=reservation_locked, requested_by=requested_by)
-        _ensure_vehicle_still_available(reservation_locked)
+        if reservation_locked.status != Reservation.Status.CONFIRMEE:
+            _ensure_vehicle_still_available(reservation_locked)
         amount = _recalculate_deposit_amount(reservation_locked)
 
         if reservation_locked.deposit_amount != amount:
@@ -871,12 +949,14 @@ def authorize_deposit(
                 reservation=reservation_locked,
                 deposit=deposit,
             )
+            if deposit.status == Deposit.Status.EXPIREE:
+                deposit = _get_or_create_deposit(reservation=reservation_locked, mode=normalized_mode, amount=amount)
+                client_secret = _authorize_stripe_test(reservation=reservation_locked, deposit=deposit)
 
-        _notify_deposit_authorized_once(
-            reservation=reservation_locked,
-            deposit=deposit,
-            owner=client_profile.user,
-        )
+        if normalized_mode == Deposit.Mode.SIMULATED:
+            _notify_deposit_authorized_once(
+                reservation=reservation_locked, deposit=deposit, owner=client_profile.user,
+            )
 
     # Important: Stripe manual authorization has a limited validity window.
     # This endpoint does not guarantee a long-term hold until a distant rental date.

@@ -19,6 +19,7 @@ import { saveDepartureVehicleState, uploadInspectionPhoto } from '../../services
 import { cancelReservationForCriticalCheckinAnomaly, getReservationById } from '../../services/reservationService'
 import type { DepartureVehicleStateRequest, Severity } from '../../types/inspection'
 import { resolveMediaUrl } from '../../utils/media'
+import { isDepositRenewalRequired } from '../../utils/stripeReservationCheckout'
 
 type ApiErrorPayload = {
   code?: string
@@ -136,6 +137,7 @@ export default function DepartureInspectionVehicleStatePage() {
     buildInitialAnomalyPhotoState,
   )
   const [globalError, setGlobalError] = useState<string | null>(null)
+  const [depositNeedsRenewal, setDepositNeedsRenewal] = useState(false)
   const [isCriticalSaved, setIsCriticalSaved] = useState(false)
   const [showCancelConfirmation, setShowCancelConfirmation] = useState(false)
   const [cancelError, setCancelError] = useState<string | null>(null)
@@ -320,7 +322,9 @@ export default function DepartureInspectionVehicleStatePage() {
       })
     },
     onError: (error) => {
-      setGlobalError(toErrorMessage(error))
+      const renew = isDepositRenewalRequired((error as AxiosError<ApiErrorPayload>).response?.data?.code)
+      setDepositNeedsRenewal(renew)
+      setGlobalError(renew ? t('stripeCheckout.pickupBlocked') : toErrorMessage(error))
     },
   })
 
@@ -394,6 +398,11 @@ export default function DepartureInspectionVehicleStatePage() {
       </div>
 
       {globalError ? <Alert className="mb-4" variant="danger" title={t('client.action_impossible')} message={clientDisplay(t, globalError)} /> : null}
+      {globalError && depositNeedsRenewal ? (
+        <Link to={`/payment?reservationId=${reservationId}&renewDeposit=1&step=vehicle-state`}>
+          <Button>{t('stripeCheckout.renewDeposit')}</Button>
+        </Link>
+      ) : null}
 
       {!inspection ? (
         <Card>
