@@ -1,5 +1,8 @@
+import logging
+from smtplib import SMTPException
+
 from django.conf import settings
-from django.core.mail import send_mail
+from django.core.mail import get_connection, send_mail
 from django.core.signing import BadSignature, SignatureExpired, dumps, loads
 from django.db import transaction
 
@@ -7,6 +10,7 @@ from accounts.models import User
 from notifications.services import create_notification
 
 EMAIL_VERIFICATION_SALT = "accounts.email-verification"
+logger = logging.getLogger(__name__)
 
 
 class EmailVerificationError(Exception):
@@ -41,20 +45,38 @@ def send_verification_email(user, request=None):
     greeting = f"Bonjour {first_name}," if first_name else "Bonjour,"
     max_age_seconds = int(getattr(settings, "EMAIL_VERIFICATION_MAX_AGE", 0) or 0)
 
-    send_mail(
-        subject="Confirmez votre inscription GetACar",
-        message=(
-            f"{greeting}\n\n"
-            "Merci pour votre inscription sur GetACar.\n"
-            "Pour finaliser votre inscription, veuillez confirmer votre adresse e-mail en ouvrant ce lien :\n"
-            f"{verify_url}\n\n"
-            f"Ce lien expire selon la configuration actuelle ({max_age_seconds} secondes).\n\n"
-            "Signature GetACar"
-        ),
-        from_email=getattr(settings, "DEFAULT_FROM_EMAIL", None),
-        recipient_list=[user.email],
-        fail_silently=False,
+    backend = get_connection(fail_silently=False)
+    backend_name = f"{type(backend).__module__}.{type(backend).__qualname__}"
+    message = (
+        f"{greeting}\n\n"
+        "Merci pour votre inscription sur GetACar.\n"
+        "Pour finaliser votre inscription, veuillez confirmer votre adresse e-mail en ouvrant ce lien :\n"
+        f"{verify_url}\n\n"
+        f"Ce lien expire selon la configuration actuelle ({max_age_seconds} secondes).\n\n"
+        "Signature GetACar"
     )
+    try:
+        sent = send_mail(
+            subject="Confirmez votre inscription GetACar",
+            message=message,
+            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", None),
+            recipient_list=[user.email],
+            connection=backend,
+            fail_silently=False,
+        )
+    except (SMTPException, OSError) as exc:
+        logger.error(
+            "Confirmation email failed user_id=%s backend=%s error_type=%s smtp_code=%s",
+            user.pk, backend_name, type(exc).__name__, getattr(exc, "smtp_code", None),
+        )
+        raise
+
+    level = logging.INFO if sent == 1 else logging.WARNING
+    logger.log(
+        level, "Confirmation email result user_id=%s backend=%s sent=%s",
+        user.pk, backend_name, sent,
+    )
+    return sent
 
 
 def verify_email_verification_token(token):
