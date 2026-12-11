@@ -153,7 +153,7 @@ export default function StripeReservationCheckout({
       <div className="flex flex-wrap justify-between gap-2">
         {onBack ? <Button variant="secondary" disabled={busy} onClick={onBack}>{t('public.retour')}</Button> : null}
         <Button disabled={!stripe || !complete || !name.trim() || busy} onClick={submit}>
-          {t(busy ? 'public.paiement_en_cours' : depositOnly ? 'stripeCheckout.renewDeposit' : 'public.payer_et_confirmer')}
+          {t(busy ? 'public.paiement_en_cours' : depositOnly ? 'stripeCheckout.validateDeposit' : 'public.payer_et_confirmer')}
         </Button>
       </div>
     </div>

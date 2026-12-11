@@ -10,6 +10,8 @@ import LoadingSpinner from '../../components/feedback/LoadingSpinner'
 import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
 import StatusBadge from '../../components/ui/StatusBadge'
+import PickupDepositNotice from '../../components/reservations/PickupDepositNotice'
+import { isDepositRenewalRequired } from '../../utils/stripeReservationCheckout'
 import { getInvoiceById, getInvoiceDownload } from '../../services/invoiceService'
 import {
   cancelReservation,
@@ -216,6 +218,7 @@ export default function ClientReservationsPage() {
           {reservations.map((reservation) => {
             const status = getReservationStatusUi(reservation.status, reservation.cancellation_source)
             const unlockAvailability = reservation.unlock_availability
+            const depositRequired = isDepositRenewalRequired(unlockAvailability?.code)
             const showCancelButton = isReservationCancellable(reservation.status, reservation.start_at)
             const showReturnButton = reservation.status === 'EN_COURS'
             const isHighlighted = isHighlightValid && reservation.id === highlightedReservationId
@@ -315,7 +318,8 @@ export default function ClientReservationsPage() {
                             {t('client.deverrouiller_le_vehicule')}
                           </Button>
                         )}
-                        {!unlockAvailability?.allowed && unlockAvailability?.code !== 'ALREADY_UNLOCKED' ? (
+                        {depositRequired ? <PickupDepositNotice reservationId={reservation.id} /> : null}
+                        {!depositRequired && !unlockAvailability?.allowed && unlockAvailability?.code !== 'ALREADY_UNLOCKED' ? (
                           <p role="status" className="max-w-xs text-center text-xs text-slate-600">
                             {unlockAvailability?.message ?? t('client.disponibilite_du_deverrouillage_impossible_a_verifier_actualisez_la_page')}
                           </p>

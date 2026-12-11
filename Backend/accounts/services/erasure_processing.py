@@ -9,7 +9,7 @@ from inspections.models import Inspection
 from notifications.models import Notification
 
 from accounts.models import AccountErasureRequest, ClientDocument, ClientProfile, DocumentVerificationChange, User
-from accounts.services.account_erasure import _deferral_reason
+from accounts.services.account_erasure import _deferral_reason, reevaluate_pending_account_erasure
 
 
 def _delete_document_file(document):
@@ -97,4 +97,11 @@ def process_closed_account_erasure(request_id):
             request.processing_error = "DATABASE_ERROR"
         request.processing_status = states.FAILED if request.processing_error else states.COMPLETED
     request.save(update_fields=["processed_at", "processing_status", "processing_error"])
+    return request
+
+
+def resume_pending_account_erasure(user_id):
+    request = reevaluate_pending_account_erasure(user_id)
+    if request and request.status == AccountErasureRequest.Status.CLOSED:
+        return process_closed_account_erasure(request.pk)
     return request

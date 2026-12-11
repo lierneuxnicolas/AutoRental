@@ -321,17 +321,32 @@ export default function PaymentPage() {
     )
   }
 
-  if (renewDeposit && reservationQuery.data?.status === 'CONFIRMEE') {
+  if (renewDeposit) {
     return (
       <section className="mx-auto max-w-xl px-4 py-8">
-        <Card header={<h1 className="text-xl font-semibold">{t('stripeCheckout.renewDeposit')}</h1>}>
-          <Elements stripe={stripePromise} options={{ locale: stripeLocale() }}>
-            <StripeReservationCheckout reservationId={reservationId} isSubmitting={false} returnUrl={stripeReturnUrl}
-              depositOnly onSubmit={async () => {
-                const suffix = renewalStep === 'confirmation' || renewalStep === 'vehicle-state' ? `/${renewalStep}` : ''
-                navigate(`/client/reservations/${reservationId}/departure-inspection${suffix}`)
-              }} />
-          </Elements>
+        <Card header={<h1 className="text-xl font-semibold">{t('stripeCheckout.validateDeposit')}</h1>}>
+          {reservationQuery.isPending ? (
+            <LoadingSpinner aria-label={t('client.chargement_alt')} />
+          ) : reservationQuery.data?.status === 'CONFIRMEE' ? (
+            <>
+              <p className="mb-4 text-sm text-slate-600">{t('stripeCheckout.depositOnlyAmount', {
+                amount: formatCurrency(reservationQuery.data.deposit_amount),
+              })}</p>
+              <Elements stripe={stripePromise} options={{ locale: stripeLocale() }}>
+                <StripeReservationCheckout reservationId={reservationId} isSubmitting={false} returnUrl={stripeReturnUrl}
+                  depositOnly onSubmit={async () => {
+                    if (renewalStep === 'unlock') {
+                      navigate(`/client/reservations/${reservationId}/unlock`)
+                      return
+                    }
+                    const suffix = renewalStep === 'confirmation' || renewalStep === 'vehicle-state' ? `/${renewalStep}` : ''
+                    navigate(`/client/reservations/${reservationId}/departure-inspection${suffix}`)
+                  }} />
+              </Elements>
+            </>
+          ) : (
+            <Alert variant="danger" message={t('client.la_reservation_est_introuvable_ou_inaccessible')} />
+          )}
         </Card>
       </section>
     )

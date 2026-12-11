@@ -345,6 +345,23 @@ def _assert_unlock_business_rules(
         )
 
 
+def _assert_pickup_deposit(reservation: Reservation) -> None:
+    if reservation.status != Reservation.Status.CONFIRMEE:
+        return
+    from payments.models import Deposit
+    from payments.services.deposits import DepositAuthorizationError, assert_stripe_deposit_authorized
+
+    deposit = reservation.deposits.filter(mode=Deposit.Mode.STRIPE_TEST).order_by("-id").first()
+    if not deposit:
+        return
+    if deposit.status not in {Deposit.Status.AUTORISEE, Deposit.Status.EXPIREE}:
+        _raise_vehicle_access_error("DEPOSIT_NOT_AUTHORIZED", "La caution Stripe n'est pas préautorisée.", http_status=409)
+    try:
+        assert_stripe_deposit_authorized(deposit)
+    except DepositAuthorizationError as exc:
+        _raise_vehicle_access_error(exc.code, exc.message, http_status=409)
+
+
 def get_unlock_availability(*, reservation: Reservation, requested_by) -> dict:
     if reservation.status != Reservation.Status.CONFIRMEE:
         return {"allowed": False, "code": "INVALID_RESERVATION_STATUS", "message": "La réservation n'est pas confirmée."}
@@ -356,6 +373,7 @@ def get_unlock_availability(*, reservation: Reservation, requested_by) -> dict:
             status=VehicleAccess.Status.ACTIVE, is_active=True,
             lock_state=VehicleAccess.LockState.LOCKED, valid_from=valid_from, valid_until=valid_until,
         )
+    already_unlocked = None
     try:
         _assert_unlock_identity(requested_by=requested_by)
         _assert_unlock_business_rules(
@@ -363,7 +381,15 @@ def get_unlock_availability(*, reservation: Reservation, requested_by) -> dict:
             vehicle=reservation.vehicle, vehicle_access=access,
         )
     except VehicleAccessError as exc:
+        if exc.code != "ALREADY_UNLOCKED":
+            return {"allowed": False, "code": exc.code, "message": exc.message}
+        already_unlocked = exc
+    try:
+        _assert_pickup_deposit(reservation)
+    except VehicleAccessError as exc:
         return {"allowed": False, "code": exc.code, "message": exc.message}
+    if already_unlocked:
+        return {"allowed": False, "code": already_unlocked.code, "message": already_unlocked.message}
     return {"allowed": True, "code": None, "message": None}
 
 
@@ -717,18 +743,7 @@ def unlock_vehicle(
                 vehicle_access=vehicle_access_locked,
             )
 
-            if reservation_locked.status == Reservation.Status.CONFIRMEE:
-                from payments.models import Deposit
-                from payments.services.deposits import DepositAuthorizationError, assert_stripe_deposit_authorized
-
-                deposit = reservation_locked.deposits.filter(mode=Deposit.Mode.STRIPE_TEST).order_by("-id").first()
-                if deposit:
-                    if deposit.status not in {Deposit.Status.AUTORISEE, Deposit.Status.EXPIREE}:
-                        _raise_vehicle_access_error("DEPOSIT_NOT_AUTHORIZED", "La caution Stripe n'est pas préautorisée.", http_status=409)
-                    try:
-                        assert_stripe_deposit_authorized(deposit)
-                    except DepositAuthorizationError as exc:
-                        _raise_vehicle_access_error(exc.code, exc.message, http_status=409)
+            _assert_pickup_deposit(reservation_locked)
 
             unlocked_at = timezone.now()
             vehicle_access_locked.lock_state = VehicleAccess.LockState.UNLOCKED

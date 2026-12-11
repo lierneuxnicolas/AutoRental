@@ -1,5 +1,23 @@
 {
+  "accountErasure": {
+    "deferred": "Votre demande est enregistrée. {{reason}} La clôture sera réévaluée lorsque le blocage sera levé.",
+    "sending": "Envoi en cours…",
+    "confirm": "Confirmer la suppression",
+    "reasons": {
+      "RESERVATION": "Une réservation ou une location est encore ouverte.",
+      "RETURN_REVIEW": "Une restitution reste à contrôler.",
+      "VEHICLE_ACCESS": "Un accès au véhicule est encore actif.",
+      "DEPOSIT": "Une caution doit encore être régularisée.",
+      "PAYMENT": "Un paiement doit encore être régularisé.",
+      "REFUND": "Un remboursement est encore en cours.",
+      "DISPUTE": "Un litige de paiement est encore ouvert.",
+      "other": "Une opération est encore en cours."
+    }
+  },
   "stripeCheckout": {
+    "pickupDepositRequired": "Votre location est déjà payée. Validez la caution par carte avant de déverrouiller le véhicule.",
+    "validateDeposit": "Valider ma caution",
+    "depositOnlyAmount": "Votre location est déjà payée. Seule la préautorisation de {{amount}} sera demandée.",
     "holdExplanation": "La caution est une préautorisation temporaire sur votre carte. Elle bloque le montant sans le débiter. Votre banque peut demander une authentification pour chaque opération.",
     "rentalMethod": "Paiement de la location",
     "card": "Carte bancaire",

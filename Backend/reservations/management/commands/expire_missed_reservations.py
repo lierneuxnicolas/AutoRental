@@ -1,3 +1,4 @@
+from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
 from reservations.services.expiration import (
@@ -26,3 +27,4 @@ class Command(BaseCommand):
                 f"Brouillons expires: analysees={draft_stats.analyzed} annulees={draft_stats.cancelled} ignorees={draft_stats.ignored} erreurs={draft_stats.errors}"
             )
         )
+        call_command("reevaluate_account_erasures", stdout=self.stdout)

@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next'
+import PickupDepositNotice from '../../components/reservations/PickupDepositNotice'
+import { isDepositRenewalRequired } from '../../utils/stripeReservationCheckout'
 import { clientDisplay, clientLocale } from '../../i18n/clientDisplay'
 import { useMemo, type CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -122,6 +124,7 @@ function selectDashboardReservations(reservations: ReservationDetail[]) {
   const confirmed = reservations.filter((reservation) => reservation.status === 'CONFIRMEE')
   const current = reservations.find((reservation) => reservation.status === 'EN_COURS')
     ?? confirmed.find(canStartOrResumeDeparture)
+    ?? confirmed.find((reservation) => isDepositRenewalRequired(reservation.unlock_availability?.code))
   const now = Date.now()
   const next = confirmed.find((reservation) =>
     reservation.id !== current?.id
@@ -285,6 +288,9 @@ function CurrentReservationCard({
               </div>
             </div>
 
+            {isDepositRenewalRequired(reservation.unlock_availability?.code) ? (
+              <PickupDepositNotice reservationId={reservation.id} />
+            ) : null}
             <Link to={`/client/reservations?highlight=${reservation.id}`}>
               <Button className={primaryButtonClassName}>
                 {t('client.voir_les_details')}

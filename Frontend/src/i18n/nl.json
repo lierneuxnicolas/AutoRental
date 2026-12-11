@@ -1,5 +1,23 @@
 {
+  "accountErasure": {
+    "deferred": "Uw aanvraag is geregistreerd. {{reason}} De afsluiting wordt opnieuw beoordeeld zodra de blokkering is opgeheven.",
+    "sending": "Verzenden…",
+    "confirm": "Verwijdering bevestigen",
+    "reasons": {
+      "RESERVATION": "Een reservering of huurperiode staat nog open.",
+      "RETURN_REVIEW": "Een teruggave moet nog worden gecontroleerd.",
+      "VEHICLE_ACCESS": "De toegang tot een voertuig is nog actief.",
+      "DEPOSIT": "Een waarborg moet nog worden afgehandeld.",
+      "PAYMENT": "Een betaling moet nog worden afgehandeld.",
+      "REFUND": "Een terugbetaling wordt nog verwerkt.",
+      "DISPUTE": "Een betalingsgeschil staat nog open.",
+      "other": "Een verrichting is nog bezig."
+    }
+  },
   "stripeCheckout": {
+    "pickupDepositRequired": "Uw huur is al betaald. Valideer de waarborg met uw bankkaart voordat u het voertuig ontgrendelt.",
+    "validateDeposit": "Mijn waarborg valideren",
+    "depositOnlyAmount": "Uw huur is al betaald. U hoeft alleen een preautorisatie van {{amount}} goed te keuren.",
     "holdExplanation": "De waarborg is een tijdelijke reservering op uw kaart. Het bedrag wordt geblokkeerd zonder afschrijving. Uw bank kan voor elke verrichting om verificatie vragen.",
     "rentalMethod": "Betaling van de huur",
     "card": "Bankkaart",

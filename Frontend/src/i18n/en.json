@@ -1,5 +1,23 @@
 {
+  "accountErasure": {
+    "deferred": "Your request has been recorded. {{reason}} Account closure will be reviewed again when the issue is resolved.",
+    "sending": "Sending…",
+    "confirm": "Confirm account deletion",
+    "reasons": {
+      "RESERVATION": "A booking or rental is still open.",
+      "RETURN_REVIEW": "A return is still awaiting review.",
+      "VEHICLE_ACCESS": "Vehicle access is still active.",
+      "DEPOSIT": "A deposit still needs to be settled.",
+      "PAYMENT": "A payment still needs to be settled.",
+      "REFUND": "A refund is still pending.",
+      "DISPUTE": "A payment dispute is still open.",
+      "other": "An operation is still in progress."
+    }
+  },
   "stripeCheckout": {
+    "pickupDepositRequired": "Your rental is already paid. Authorise the deposit by card before unlocking the vehicle.",
+    "validateDeposit": "Authorise my deposit",
+    "depositOnlyAmount": "Your rental is already paid. You will only be asked to authorise a hold of {{amount}}.",
     "holdExplanation": "The deposit is a temporary card hold. It reserves the amount without charging it. Your bank may ask you to authenticate each transaction.",
     "rentalMethod": "Rental payment",
     "card": "Bank card",

@@ -108,7 +108,23 @@ def request_account_erasure(*, user_id, password):
         raise ValidationError({"password": "Le mot de passe actuel est incorrect."})
 
     request = existing or AccountErasureRequest(user=user)
-    reason = _deferral_reason(user_id)
+    from reservations.services.abandoned_checkout import reconcile_abandoned_checkouts
+
+    reconcile_abandoned_checkouts(user_id)
+    return _close_account_if_ready(user, request)
+
+
+@transaction.atomic
+def reevaluate_pending_account_erasure(user_id):
+    user = User.objects.select_for_update().get(pk=user_id)
+    request = AccountErasureRequest.objects.filter(user=user, status=AccountErasureRequest.Status.PENDING).first()
+    if not request or not user.is_active or not user.role or not user.role.is_active or user.role.code != Role.Code.CLIENT:
+        return None
+    return _close_account_if_ready(user, request)
+
+
+def _close_account_if_ready(user, request):
+    reason = _deferral_reason(user.pk)
     if reason:
         if reason != request.reason:
             request.reason = reason

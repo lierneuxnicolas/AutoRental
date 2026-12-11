@@ -3,6 +3,7 @@ import os
 import tempfile
 from datetime import datetime, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from accounts.models import ClientProfile, Role
@@ -18,6 +19,7 @@ from django.urls import reverse
 from django.utils import timezone
 from inspections.models import Inspection
 from notifications.models import Notification
+from payments.models import Deposit
 from reservations.models import Reservation
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -500,6 +502,39 @@ class VehicleAccessActivationTests(VehicleAccessTestDataMixin, TestCase):
 
 
 class VehicleAccessUnlockServiceTests(VehicleAccessTestDataMixin, TestCase):
+	def test_pickup_preview_and_unlock_require_effective_stripe_hold(self):
+		now = timezone.now()
+		reservation = self._create_reservation(
+			status=Reservation.Status.CONFIRMEE,
+			start_at=now - timedelta(minutes=10), end_at=now + timedelta(hours=2),
+		)
+		reservation.vehicle.status = Vehicle.Status.RESERVE
+		reservation.vehicle.save(update_fields=["status"])
+		access = self._activate_access(reservation)
+		Deposit.objects.create(
+			reservation=reservation, mode=Deposit.Mode.STRIPE_TEST, amount=Decimal("500.00"),
+			status=Deposit.Status.AUTORISEE, authorized_at=now, stripe_payment_intent_id="pi_pickup_test",
+		)
+		with self.settings(STRIPE_SECRET_KEY="sk_test_pickup"), patch(
+			"payments.services.deposits.stripe.PaymentIntent.retrieve",
+		) as retrieve:
+			retrieve.return_value = SimpleNamespace(status="requires_payment_method")
+			preview = get_unlock_availability(reservation=reservation, requested_by=self.client_user_1)
+			self.assertFalse(preview["allowed"])
+			self.assertEqual(preview["code"], "DEPOSIT_NOT_AUTHORIZED")
+			with self.assertRaises(VehicleAccessError) as error:
+				unlock_vehicle(reservation=reservation, requested_by=self.client_user_1)
+			self.assertEqual(error.exception.code, "DEPOSIT_NOT_AUTHORIZED")
+			access.refresh_from_db()
+			self.assertEqual(access.lock_state, VehicleAccess.LockState.LOCKED)
+
+			retrieve.return_value = SimpleNamespace(
+				status="requires_capture", livemode=False, capture_method="manual", currency="eur",
+				amount_capturable=50000,
+			)
+			self.assertTrue(get_unlock_availability(reservation=reservation, requested_by=self.client_user_1)["allowed"])
+			self.assertEqual(unlock_vehicle(reservation=reservation, requested_by=self.client_user_1)["state"], VehicleAccess.LockState.UNLOCKED)
+
 	def test_preview_and_unlock_share_configured_window(self):
 		now = timezone.now()
 		reservation = self._create_reservation(

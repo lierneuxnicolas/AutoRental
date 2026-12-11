@@ -2,6 +2,7 @@ from datetime import timedelta
 from decimal import Decimal
 from io import StringIO
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from common.models import SystemLog
@@ -51,6 +52,80 @@ class AccountErasureTests(ReservationTestDataMixin, APITestCase):
 
     def request_erasure(self, password=None):
         return self.client.post(self.url, {"password": password or self.password}, format="json")
+
+    @override_settings(STRIPE_SECRET_KEY="sk_test_erasure")
+    def test_batch_cancels_only_abandoned_unused_test_intent_then_closes_account(self):
+        reservation = self._create_reservation(status=Reservation.Status.EN_ATTENTE_PAIEMENT)
+        deposit = Deposit.objects.create(
+            reservation=reservation, mode=Deposit.Mode.STRIPE_TEST, amount=500,
+            status=Deposit.Status.AUTORISEE, stripe_payment_intent_id="pi_unused", authorized_at=timezone.now(),
+        )
+        request = AccountErasureRequest.objects.create(user=self.client_user_1)
+        old = timezone.now() - timedelta(hours=1)
+        Reservation.objects.filter(pk=reservation.pk).update(updated_at=old)
+        Deposit.objects.filter(pk=deposit.pk).update(updated_at=old)
+        intent = SimpleNamespace(
+            id="pi_unused", livemode=False, status="requires_payment_method", amount_received=0,
+            amount_capturable=0, latest_charge=None,
+            metadata=SimpleNamespace(reservation_id=str(reservation.pk), purpose="deposit", deposit_id=str(deposit.pk)),
+        )
+        with patch("reservations.services.abandoned_checkout.stripe.StripeClient") as stripe_client:
+            intents = stripe_client.return_value.v1.payment_intents
+            intents.retrieve.return_value = intent
+            intents.cancel.return_value = SimpleNamespace(**{**vars(intent), "status": "canceled"})
+            call_command("reevaluate_account_erasures", stdout=StringIO())
+            call_command("reevaluate_account_erasures", stdout=StringIO())
+            intents.cancel.assert_called_once()
+        reservation.refresh_from_db()
+        deposit.refresh_from_db()
+        request.refresh_from_db()
+        self.client_user_1.refresh_from_db()
+        self.assertEqual(reservation.status, Reservation.Status.ANNULEE)
+        self.assertEqual(deposit.status, Deposit.Status.ANNULEE)
+        self.assertEqual(request.processing_status, AccountErasureRequest.ProcessingStatus.COMPLETED)
+        self.assertFalse(self.client_user_1.is_active)
+
+    @override_settings(STRIPE_SECRET_KEY="sk_test_erasure")
+    def test_batch_does_not_cancel_an_effective_stripe_hold(self):
+        reservation = self._create_reservation(status=Reservation.Status.EN_ATTENTE_PAIEMENT)
+        deposit = Deposit.objects.create(
+            reservation=reservation, mode=Deposit.Mode.STRIPE_TEST, amount=500,
+            status=Deposit.Status.AUTORISEE, stripe_payment_intent_id="pi_hold", authorized_at=timezone.now(),
+        )
+        request = AccountErasureRequest.objects.create(user=self.client_user_1)
+        old = timezone.now() - timedelta(hours=1)
+        Reservation.objects.filter(pk=reservation.pk).update(updated_at=old)
+        Deposit.objects.filter(pk=deposit.pk).update(updated_at=old)
+        with patch("reservations.services.abandoned_checkout.stripe.StripeClient") as stripe_client:
+            intents = stripe_client.return_value.v1.payment_intents
+            intents.retrieve.return_value = SimpleNamespace(
+                latest_charge=None, livemode=False, status="requires_capture", amount_capturable=50000,
+            )
+            call_command("reevaluate_account_erasures", stdout=StringIO())
+            intents.cancel.assert_not_called()
+        request.refresh_from_db()
+        self.assertEqual(request.reason, AccountErasureRequest.Reason.RESERVATION)
+        self.assertEqual(request.status, AccountErasureRequest.Status.PENDING)
+
+    def test_last_financial_settlement_resumes_deferred_erasure_after_commit(self):
+        reservation = self._create_reservation(status=Reservation.Status.EN_COURS)
+        deposit = Deposit.objects.create(reservation=reservation, amount=500, status=Deposit.Status.A_VERIFIER)
+        self.client.force_authenticate(self.client_user_1)
+        self.assertEqual(self.request_erasure().status_code, 202)
+        with self.captureOnCommitCallbacks(execute=True):
+            reservation.status = Reservation.Status.TERMINEE
+            reservation.save(update_fields=["status"])
+        request = AccountErasureRequest.objects.get(user=self.client_user_1)
+        self.assertEqual(request.reason, AccountErasureRequest.Reason.DEPOSIT)
+        self.assertEqual(request.status, AccountErasureRequest.Status.PENDING)
+        with self.captureOnCommitCallbacks(execute=True):
+            deposit.status = Deposit.Status.LIBEREE
+            deposit.save(update_fields=["status"])
+        request.refresh_from_db()
+        self.client_user_1.refresh_from_db()
+        self.assertEqual(request.processing_status, AccountErasureRequest.ProcessingStatus.COMPLETED)
+        self.assertIsNotNone(self.client_user_1.account_closed_at)
+        self.assertTrue(Reservation.objects.filter(pk=reservation.pk, status=Reservation.Status.TERMINEE).exists())
 
     def login(self):
         return self.client.post(

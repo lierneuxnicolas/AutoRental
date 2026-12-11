@@ -31,7 +31,8 @@ export default function AccountErasureAction() {
     setError('')
     form.reset()
     try {
-      const outcome = accountErasureOutcome(await requestAccountErasure(password))
+      const result = await requestAccountErasure(password)
+      const outcome = accountErasureOutcome(result)
       if (outcome.completed) {
         dialog.current?.close()
         const clearClosedSession = () => {
@@ -47,7 +48,12 @@ export default function AccountErasureAction() {
           clearClosedSession()
         }
       } else {
-        setNotice(outcome.message)
+        if (result.status === 'PENDING') {
+          const reason = t(`accountErasure.reasons.${result.reason ?? ''}`, { defaultValue: t('accountErasure.reasons.other') })
+          setNotice(t('accountErasure.deferred', { reason }))
+        } else {
+          setNotice(outcome.message)
+        }
         dialog.current?.close()
       }
     } catch (requestError) {
@@ -108,7 +114,7 @@ export default function AccountErasureAction() {
               {t('client.annuler')}
             </Button>
             <Button type="submit" variant="danger" disabled={isSubmitting}>
-              {isSubmitting ? 'Envoi en cours…' : 'Confirmer la suppression'}
+              {t(isSubmitting ? 'accountErasure.sending' : 'accountErasure.confirm')}
             </Button>
           </div>
         </form>

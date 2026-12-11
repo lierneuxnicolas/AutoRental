@@ -7,11 +7,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import Alert from '../../components/feedback/Alert'
 import LoadingSpinner from '../../components/feedback/LoadingSpinner'
 import ReservationProgressBanner from '../../components/reservations/ReservationProgressBanner'
+import PickupDepositNotice from '../../components/reservations/PickupDepositNotice'
 import Button from '../../components/ui/Button'
 import UnlockDetectionIllustration from '../../components/vehicle/UnlockDetectionIllustration'
 import { unlockVehicle } from '../../services/inspectionService'
 import { getReservationById } from '../../services/reservationService'
 import { getVehicleById } from '../../services/vehicleService'
+import { isDepositRenewalRequired } from '../../utils/stripeReservationCheckout'
 
 type ApiErrorPayload = {
   code?: string
@@ -96,6 +98,8 @@ export default function ClientVehicleUnlockPage() {
       }
     },
   })
+  const depositRequired = isDepositRenewalRequired(availability?.code)
+    || isDepositRenewalRequired(getErrorPayload(unlockMutation.error)?.code)
 
   if (!isReservationIdValid) {
     return (
@@ -137,9 +141,10 @@ export default function ClientVehicleUnlockPage() {
       </div>
 
       <div className="mx-auto flex max-w-xl flex-col items-center gap-5">
-        <UnlockDetectionIllustration isDetected={canUnlock} />
+        <UnlockDetectionIllustration isDetected={canUnlock && !depositRequired} />
 
-        {!canUnlock && !isAlreadyUnlocked ? (
+        {depositRequired ? <PickupDepositNotice reservationId={reservationId} /> : null}
+        {!depositRequired && !canUnlock && !isAlreadyUnlocked ? (
           <Alert variant="warning" title={t('client.deverrouillage_indisponible')} message={availability?.message ?? 'La disponibilité ne peut pas être vérifiée. Actualisez la page.'} />
         ) : null}
 
@@ -149,13 +154,13 @@ export default function ClientVehicleUnlockPage() {
           </div>
         ) : null}
 
-        {unlockMutation.isError && !isAlreadyUnlocked ? (
+        {unlockMutation.isError && !isAlreadyUnlocked && !depositRequired ? (
           <Alert variant="danger" title={t('client.deverrouillage_impossible')} message={clientDisplay(t, toErrorMessage(unlockMutation.error))} />
         ) : null}
 
         <Button
           className="h-[52px] w-full max-w-md border-0 bg-[#F97316] text-base text-white hover:bg-[#EA580C] focus-visible:ring-[#F97316]"
-          disabled={(!canUnlock && !isAlreadyUnlocked) || unlockMutation.isPending}
+          disabled={depositRequired || (!canUnlock && !isAlreadyUnlocked) || unlockMutation.isPending}
           onClick={() => {
             if (isAlreadyUnlocked) {
               navigate(`/client/reservations/${reservationId}/departure-inspection`)
